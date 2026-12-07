@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102330">
+  <title>MAVIS · Monitoramento de soldagem</title>
+  <link rel="icon" type="image/png" href="/assets/mavis.png">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/monitor.css">
+  <script defer src="/assets/plotly.js"></script>
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a href="#principal" class="skip-link">Ir para o conteúdo</a>
+  <header class="masthead">
+    <a class="brand" href="/" data-nav aria-label="MAVIS — Monitor">
+      <img src="/assets/mavis.png" alt="" width="32" height="32">
+      <span>MAVIS</span>
+    </a>
+    <nav class="menu" aria-label="Modos de análise" hidden>
+      <a href="/" data-nav id="nav-overview">Monitor</a>
+      <a href="/soldas" data-nav id="nav-welds">Histórico</a>
+    </nav>
+    <div class="base-state" hidden>
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="base-period"></span>
+    </div>
+    <button id="logout" class="logout" type="button" hidden>Sair</button>
+  </header>
+  <main id="principal" tabindex="-1">
+    <section class="card login" id="login" hidden aria-labelledby="login-title">
+      <h1 id="login-title">Acesso ao MAVIS</h1>
+      <form id="login-form">
+        <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+        <button class="button primary" type="submit">Entrar</button>
+      </form>
+      <p id="login-error" class="feedback error" role="alert" hidden></p>
+    </section>
+    <div id="workspace" hidden>
+      <header class="page-header" id="page-header">
+        <div>
+          <h1 id="page-title">Visão geral</h1>
+          <p id="page-subtitle" aria-live="polite"></p>
+        </div>
+        <div id="monitor-priority" class="monitor-priority" role="status" hidden>
+          <div class="priority-heading">
+            <p class="priority-label" id="priority-label"></p>
+            <p class="priority-action" id="priority-action"></p>
+          </div>
+          <p class="priority-evidence" id="priority-evidence"></p>
+        </div>
+        <a href="/soldas" data-nav class="button header-action" id="page-action">Voltar ao histórico</a>
+      </header>
+      <p id="feedback" class="feedback error" role="alert" hidden></p>
+      <form id="filters" class="card filters" aria-label="Filtros do histórico" hidden>
+        <label>Receita<select id="recipe" name="receita"></select></label>
+        <button id="more-filters" class="button" type="button" aria-expanded="false"
+          aria-controls="filter-extra">Período e materiais</button>
+        <p id="filter-summary"></p>
+        <div id="filter-extra">
+          <label>Material de entrada<select id="entry" name="entrada"></select></label>
+          <label>Material de saída<select id="exit" name="saida"></select></label>
+          <label>De<input id="start" name="inicio" type="date"></label>
+          <label>Até<input id="end" name="fim" type="date"></label>
+          <button class="button primary" id="apply-filters" type="submit">Aplicar filtros</button>
+          <button class="button" id="all-dates" type="button" hidden>Período completo</button>
+        </div>
+      </form>
+      <div id="view" aria-busy="false"></div>
+    </div>
+    <p id="startup" class="feedback" role="status">Abrindo o MAVIS…</p>
+  </main>
+  <template id="monitor">
+    <div class="monitor-summary" id="monitor-summary" hidden>
+      <div class="monitor-context">
+        <h2 id="indicator-heading">Indicadores</h2>
+        <p id="monitor-criterion" class="monitor-criterion"></p>
+      </div>
+      <div class="monitor-pick" id="monitor-pick" hidden>
+        <div class="monitor-weld-label">
+          <label for="monitor-weld">Solda exibida</label>
+          <p id="monitor-comparaveis"></p>
+        </div>
+        <select id="monitor-weld" aria-describedby="monitor-comparaveis"></select>
+        <a id="monitor-detail-link" data-nav href="/soldas" class="button">Curva ampliada</a>
+      </div>
+    </div>
+    <div id="monitor-indicators" class="monitor-indicators" role="region" aria-labelledby="indicator-heading" aria-busy="true"></div>
+    <section class="diagnostic-grid" id="diagnostic-grid" aria-label="Diagnóstico e validação" hidden>
+      <header class="diagnostic-heading">
+        <div><h2>Diagnóstico por solda</h2><p id="diagnostic-scope"></p></div>
+        <div class="map-controls" id="diagnostic-controls">
+          <label>Sensor dos relevos<select id="map-sensor"></select></label>
+          <label>Visualização<select id="map-view">
+            <option value="desvios3d">Desvios 3D</option><option value="3d">Curvas 3D</option>
+            <option value="desvios2d">Desvios 2D</option><option value="2d">Curvas 2D</option>
+          </select></label>
+        </div>
+      </header>
+      <section class="card managerial-card" id="managerial-map" aria-labelledby="map-title">
+        <header class="managerial-header">
+          <div><h2 id="map-title">Curvas comparáveis</h2><p id="map-scope">Leituras ponto a ponto</p></div>
+        </header>
+        <p id="map-feedback" class="diagnostic-message" role="status" hidden></p>
+        <div id="curve-map" class="curve-map" role="region" aria-label="Curvas comparáveis em sequência"></div>
+        <p class="managerial-note" id="map-note"></p>
+      </section>
+      <section class="card managerial-card" id="managerial-oscillations" aria-labelledby="oscillation-title">
+        <header class="managerial-header">
+          <div><h2 id="oscillation-title">Oscilações no ciclo</h2><p id="oscillation-scope">Distância à mediana móvel de 9 pontos</p></div>
+        </header>
+        <p id="oscillation-feedback" class="diagnostic-message" role="status" hidden></p>
+        <div id="oscillation-map" class="curve-map" role="region" aria-label="Oscilação local por ponto e solda" hidden></div>
+        <p class="managerial-note" id="oscillation-note"></p>
+      </section>
+      <section class="card managerial-card" id="managerial-trajectory" aria-labelledby="trajectory-title">
+        <header class="managerial-header">
+          <div><h2 id="trajectory-title">Trajetória entre sensores</h2><p id="trajectory-scope"></p></div>
+        </header>
+        <p id="trajectory-feedback" class="diagnostic-message" role="status" hidden></p>
+        <div id="trajectory-map" class="curve-map" role="region" aria-label="Leituras simultâneas de três sensores por ponto" hidden></div>
+        <p class="managerial-note" id="trajectory-note"></p>
+      </section>
+      <section class="card managerial-card" id="managerial-validation" aria-labelledby="validation-title">
+        <header class="managerial-header">
+          <div><h2 id="validation-title">Probabilidade observada</h2><p id="validation-scope">Paradas corretivas elétricas</p></div>
+          <span id="validation-badge" class="validation-badge">Teste histórico</span>
+        </header>
+        <p id="validation-feedback" class="diagnostic-message" role="status" hidden></p>
+        <div id="validation-results" hidden>
+          <div id="validation-kpis" class="validation-kpis"></div>
+          <p class="validation-summary" id="validation-summary"></p>
+          <div class="validation-rates" id="validation-rates"></div>
+          <div class="table-scroll">
+            <table class="validation-table">
+              <thead><tr><th>Regra avaliada</th><th>Avisos úteis</th><th>Sem registro / 100</th>
+                <th title="Discriminação do escore entre janelas com e sem evento">AUC</th>
+                <th title="Erro quadrático da probabilidade no teste. Menor é melhor.">Brier</th></tr></thead>
+              <tbody id="validation-models"></tbody>
+            </table>
+          </div>
+          <p class="managerial-note" id="validation-note"></p>
+        </div>
+      </section>
+    </section>
+  </template>
+  <template id="welds">
+    <section class="card records" aria-labelledby="list-title">
+      <header class="records-header">
+        <div><h2 id="list-title">Registros de soldagem</h2><p id="list-count"></p></div>
+        <form id="weld-search" class="search-form" aria-label="Busca por número de solda">
+          <label>Número da solda<input name="numero" id="weld-number" type="search" inputmode="numeric" pattern="[0-9]*" placeholder="Buscar solda"></label>
+          <button class="button" type="submit">Buscar</button>
+        </form>
+      </header>
+      <p class="feedback" id="list-empty" role="status" hidden>Nenhuma solda encontrada neste recorte.</p>
+      <div class="table-scroll">
+        <table id="weld-table">
+          <thead><tr><th>Solda</th><th>Data e hora</th><th>Receita</th><th>Material E/S</th><th>Pontos</th><th>Registro</th></tr></thead>
+          <tbody id="weld-body"></tbody>
+        </table>
+      </div>
+      <footer class="pagination">
+        <span id="page-count"></span>
+        <div><button type="button" class="button" id="prev-page">Anterior</button><button type="button" class="button" id="next-page">Próxima</button></div>
+      </footer>
+    </section>
+  </template>
+  <template id="detail">
+    <section class="detail-grid" aria-label="Curva e dados de fabricação">
+      <article class="card plot-card detail-chart" aria-labelledby="curve-title">
+        <header class="plot-header">
+          <div><h2 id="curve-title">Perfil da solda</h2><p id="curve-description"></p></div>
+          <span class="pill" id="reference-badge"></span>
+        </header>
+        <div class="sensor-tabs" id="detail-sensors" aria-label="Variável monitorada"></div>
+        <div class="cycle-strip" id="detail-cycle" aria-label="Tendência dentro do ciclo" hidden>
+          <div><h3>Dentro da solda</h3><p id="detail-cycle-form"></p></div>
+          <dl id="detail-cycle-values"></dl>
+        </div>
+        <p class="feedback plot-message" id="detail-empty" role="status" hidden></p>
+        <div id="weld-chart" class="plot" role="region" aria-label="Curva por posição e faixa das soldas anteriores"></div>
+        <footer class="plot-footer" id="detail-chart-footer"><span>Posição do ponto no ciclo</span><span>Arraste para ampliar.</span></footer>
+      </article>
+      <aside class="detail-side" aria-label="Contexto da soldagem">
+        <section class="card detail-trends" aria-label="Análise de tendências">
+          <article aria-labelledby="detail-global-title">
+            <h2 id="detail-global-title">Tendência global</h2>
+            <p class="detail-scope" id="detail-global-scope"></p>
+            <p class="detail-change" id="detail-global-read"></p>
+            <div class="trend-detail-plot" id="detail-global-plot" role="region" aria-label="Patamar mensal da receita"></div>
+            <p class="detail-amplitude" id="detail-global-amplitude"></p>
+          </article>
+          <article aria-labelledby="detail-sequence-title">
+            <h2 id="detail-sequence-title">Entre soldas comparáveis</h2>
+            <p class="detail-scope" id="detail-sequence-scope"></p>
+            <p class="detail-change" id="detail-sequence-read"></p>
+            <div class="trend-detail-plot" id="detail-sequence-plot" role="region" aria-label="Patamar de cada solda em sequência"></div>
+            <p class="detail-amplitude" id="detail-sequence-amplitude"></p>
+          </article>
+        </section>
+        <details class="card detail-info">
+          <summary>Dados da solda</summary>
+          <p id="detail-source"></p>
+          <dl id="weld-meta"></dl>
+        </details>
+      </aside>
+    </section>
+    <section class="metrics detail-metrics" id="detail-metrics" aria-label="Estatísticas da curva"></section>
+    <section class="card records" id="deviations" aria-labelledby="sections-title" hidden>
+      <header class="records-header"><div><h2 id="sections-title">Trechos fora da faixa</h2><p id="sections-summary"></p></div></header>
+      <div class="table-scroll">
+        <table id="sections-table">
+          <thead><tr><th>Posição</th><th>Pontos</th><th>Direção</th><th>Maior afastamento</th><th>Curva</th></tr></thead>
+          <tbody id="sections-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </template>
+</body>
+</html>

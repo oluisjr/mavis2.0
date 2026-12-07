@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#eef4f5" />
+    <title>MAVIS · Inteligência da soldagem</title>
+    <link rel="icon" href="/assets/mavis.png" />
+    <link rel="stylesheet" href="/static/liquid.css" />
+    <script defer src="/assets/plotly.js"></script>
+    <script type="module" src="/static/dashboard.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#principal">Ir ao conteúdo</a>
+    <header class="masthead">
+      <a class="brand" href="/"
+        ><img src="/assets/mavis.png" alt="" /><b>MAVIS</b></a
+      >
+      <nav aria-label="Navegação principal">
+        <a href="#principal" class="active">Monitor</a
+        ><a href="#estatisticas">Análises</a
+        ><a href="#previsao">Previsão e paradas</a
+        ><a href="/soldas">Histórico</a>
+      </nav>
+      <span id="base-state">Consultando base…</span
+      ><button id="logout" hidden>Sair</button>
+    </header>
+    <main id="principal">
+      <section id="login" class="glass login" hidden>
+        <h1>Acesso ao MAVIS</h1>
+        <p>Entre para consultar o histórico de soldagem.</p>
+        <form id="login-form">
+          <label
+            >Senha<input
+              name="senha"
+              type="password"
+              autocomplete="current-password"
+              required /></label
+          ><button class="primary">Entrar</button>
+        </form>
+        <p id="login-error" role="alert"></p>
+      </section>
+      <p id="startup" role="status">Preparando o monitor…</p>
+      <div id="workspace" hidden>
+        <p id="pages-note" class="message" hidden></p>
+        <div class="hero">
+          <div>
+            <p class="eyebrow">MONITORAMENTO · ANÁLISE · VISUALIZAÇÃO</p>
+            <h1>Inteligência da soldagem</h1>
+            <p id="scope">Leituras dos sensores e contexto da operação</p>
+          </div>
+          <span class="line-badge">Linha LZG1 <i></i></span>
+        </div>
+        <form id="filters" class="glass filters">
+          <label>Receita<select id="recipe" name="receita"></select></label
+          ><label
+            >Material de entrada<select
+              id="entry"
+              name="entrada"
+            ></select></label
+          ><label
+            >Material de saída<select id="exit" name="saida"></select></label
+          ><label>De<input type="date" id="start" name="inicio" /></label
+          ><label>Até<input type="date" id="end" name="fim" /></label
+          ><label class="weld-picker"
+            >Solda em análise<select id="weld"></select></label
+          ><button type="submit" class="primary">Atualizar</button>
+        </form>
+        <p id="error" class="message error" role="alert" hidden></p>
+        <p id="loading" class="message" role="status" hidden>
+          Atualizando análises…
+        </p>
+        <div id="results" hidden>
+          <div class="section-label">
+            <h2>Sensores da solda selecionada</h2>
+            <span
+              >Médias em unidades de engenharia · Temperatura indisponível</span
+            >
+          </div>
+          <section
+            id="sensors"
+            class="glass sensors"
+            aria-label="Escolher sensor"
+          ></section>
+          <section class="main-grid">
+            <article class="glass line-card">
+              <header class="card-heading">
+                <div>
+                  <h2>Evolução da média entre soldas</h2>
+                  <p id="sequence-scope"></p>
+                </div>
+                <span class="badge neutral">Linha</span>
+              </header>
+              <div
+                id="sequence-chart"
+                class="sequence-plot"
+                aria-label="Média do sensor em cada solda comparável"
+              ></div>
+              <footer id="sequence-note" class="chart-note"></footer>
+            </article>
+            <article class="glass reading">
+              <p class="eyebrow">LEITURA DO SENSOR</p>
+              <h2 id="finding-title"></h2>
+              <p id="finding"></p>
+              <div class="profile-heading">
+                <h3 id="profile-title">Perfil da solda</h3>
+                <a id="full-weld" href="/soldas">Registro completo ↗</a>
+              </div>
+              <div id="profile" class="profile-plot"></div>
+              <div id="mean-reading" class="insight"></div>
+            </article>
+          </section>
+          <section class="charts-grid" aria-label="Gráficos de comparação">
+            <article class="glass chart-card">
+              <header class="card-heading">
+                <div>
+                  <h2>Oscilação ao longo dos dias</h2>
+                  <p id="daily-scope"></p>
+                </div>
+                <select
+                  id="trend-period"
+                  aria-label="Período do gráfico de oscilação"
+                >
+                  <option value="dia">Diário</option>
+                  <option value="mes">Mensal</option>
+                  <option value="ano">Anual</option>
+                </select>
+              </header>
+              <div id="daily-chart" class="analysis-plot"></div>
+              <p class="chart-note">
+                Linha mostra o P90 da oscilação local; pontos em cobre destacam
+                o maior pico do período.
+              </p>
+            </article>
+            <article class="glass chart-card">
+              <h2>Início e fim da sequência</h2>
+              <p id="comparison-scope" class="chart-note"></p>
+              <div id="comparison-chart" class="analysis-plot"></div>
+              <p id="comparison-note" class="chart-note"></p>
+            </article>
+            <article class="glass chart-card">
+              <h2>Pontos fora da faixa por sensor</h2>
+              <p class="chart-note">
+                Proporção fora da referência P05–P95 na solda selecionada
+              </p>
+              <div id="outlier-chart" class="analysis-plot"></div>
+              <p class="chart-note">
+                As barras usam percentuais para comparar sensores com unidades
+                diferentes.
+              </p>
+            </article>
+          </section>
+          <section id="estatisticas" class="statistics">
+            <div class="section-label">
+              <h2>O que mudou no sensor</h2>
+              <span id="statistics-scope"></span>
+            </div>
+            <div id="stats" class="stats-grid"></div>
+          </section>
+          <section id="previsao" class="forecast">
+            <div class="section-label">
+              <h2>Cenário de falha e evidências</h2>
+              <span
+                >Corretivas elétricas inesperadas · Horizonte de oito
+                horas</span
+              >
+            </div>
+            <div class="forecast-grid">
+              <article class="glass prediction">
+                <div class="card-heading">
+                  <h3>Cenário a partir da solda</h3>
+                  <span class="badge">Experimental</span>
+                </div>
+                <div id="prediction-body"></div>
+              </article>
+              <article class="glass validation">
+                <h3>Como a regra se comportou no teste</h3>
+                <div id="validation-body"></div>
+              </article>
+            </div>
+          </section>
+          <details class="glass map-explorer">
+            <summary>
+              Explorar curvas em 3D e mapa 2D <span>Análise complementar</span>
+            </summary>
+            <article class="glass map-card">
+              <header class="card-heading">
+                <div>
+                  <h2>Curvas comparáveis</h2>
+                  <p id="map-scope"></p>
+                </div>
+                <select id="map-mode" aria-label="Visualização do mapa">
+                  <option value="desvios3d">Relevo 3D</option>
+                  <option value="3d">Cascata 3D</option>
+                  <option value="desvios2d">Mapa 2D</option>
+                  <option value="2d">Curvas 2D</option>
+                </select>
+              </header>
+              <div class="map-toolbar">
+                <span id="active-sensor"></span
+                ><button id="reset-map" type="button">Restaurar vista ↗</button>
+              </div>
+              <p id="map-error" class="message" role="status" hidden></p>
+              <div
+                id="curve-map"
+                class="map-plot"
+                aria-label="Mapa interativo por ponto e solda"
+              ></div>
+              <footer id="map-note"></footer>
+            </article>
+          </details>
+          <details class="glass detailed">
+            <summary>
+              Monitor detalhado dos quatro sensores
+              <span>Por solda · Diário · Mensal · Anual</span>
+            </summary>
+            <p class="method">
+              Por solda mostra as leituras e a faixa P05–P95. Os períodos
+              mostram P90 da oscilação e o maior pico local. Selecione um pico
+              para abrir a solda.
+            </p>
+            <div id="period-charts"></div>
+          </details>
+        </div>
+        <section id="maintenance" aria-labelledby="maintenance-title">
+          <div class="section-label">
+            <h2 id="maintenance-title">
+              O que o histórico de manutenção sugere
+            </h2>
+            <span>Últimos episódios por componente</span>
+          </div>
+          <p id="maintenance-error" class="message" hidden></p>
+          <div class="maintenance-grid">
+            <article class="glass">
+              <h3>Recorrência de corretivas elétricas</h3>
+              <div id="ranking"></div>
+            </article>
+            <article class="glass">
+              <div class="card-heading">
+                <h3>Ocorrências registradas</h3>
+                <select id="component" aria-label="Componente"></select>
+              </div>
+              <div id="episodes"></div>
+            </article>
+          </div>
+        </section>
+        <footer class="page-footer">
+          <span
+            >MAVIS · Monitoramento e Análise de Variáveis Industriais de
+            Soldagem</span
+          ><span
+            >Histórico local · Curvas e estatísticas calculadas da base
+            importada</span
+          >
+        </footer>
+      </div>
+    </main>
+  </body>
+</html>
