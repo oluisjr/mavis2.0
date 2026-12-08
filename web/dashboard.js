@@ -639,7 +639,9 @@ async function start(session) {
     }
     message(
       "pages-note",
-      `Versão de avaliação no GitHub Pages · ${state.catalog.receitas.length} receitas · Análises pré-calculadas da base publicada do MAVIS. A receita e a solda selecionam o cenário analisado. As consultas por materiais e datas estão disponíveis na versão Python.`,
+      state.catalog.demonstracao
+        ? `DADOS SIMULADOS · Demonstração pública para testar a interface · ${state.catalog.receitas.length} receitas. As análises e os indicadores de previsão desta página foram calculados sobre séries sintéticas.`
+        : `Versão de avaliação no GitHub Pages · ${state.catalog.receitas.length} receitas · Análises pré-calculadas da base publicada do MAVIS. A receita e a solda selecionam o cenário analisado. As consultas por materiais e datas estão disponíveis na versão Python.`,
     );
   }
   const url = new URLSearchParams(location.search);
@@ -648,12 +650,18 @@ async function start(session) {
   if (state.catalog.receitas.some((r) => String(r.id) === preferred))
     $("recipe").value = preferred;
   materialOptions();
+  if (state.catalog.demonstracao) {
+    document.querySelector(".line-badge").textContent = "DADOS SIMULADOS";
+    document.querySelector(".prediction .badge").textContent = "Simulação";
+    document.querySelector(".validation h3").textContent =
+      "Desempenho na base simulada";
+  }
   $("startup").hidden = true;
   $("workspace").hidden = false;
   $("login").hidden = true;
   $("logout").hidden = !session.senha_configurada;
   $("base-state").textContent =
-    `${globalThis.MAVIS_STATIC ? "Avaliação · " : ""}Base até ${showDate(state.catalog.fim)}`;
+    `${state.catalog.demonstracao ? "Demonstração · " : globalThis.MAVIS_STATIC ? "Avaliação · " : ""}Base até ${showDate(state.catalog.fim)}`;
   await Promise.allSettled([load(url.get("solda") ?? ""), maintenance()]);
 }
 $("filters").addEventListener("submit", (e) => {

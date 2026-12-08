@@ -13,3 +13,7 @@ __pycache__/
 # Ignorar ambientes virtuais
 venv/
 .venv/
+
+# Cenários demonstrativos publicados no GitHub Pages
+!docs/data/
+!docs/data/**

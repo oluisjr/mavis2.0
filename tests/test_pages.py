@@ -6,9 +6,15 @@ from tests.test_api import base
 
 
 def test_exportacao_preserva_rotas_relativas_e_opcoes_disponiveis(base, tmp_path, monkeypatch):
-    monkeypatch.setattr(executivo, 'manutencao', lambda _: {'estado': 'sem_registros', 'componentes': []})
+    calls = []
+    def maintenance(path):
+        calls.append(path)
+        return {'estado': 'sem_registros', 'componentes': []}
+    monkeypatch.setattr(executivo, 'manutencao', maintenance)
     output = tmp_path / 'site'
-    exportar(base, output, quantidade_receitas=1, soldas_por_receita=2)
+    paradas = tmp_path / 'paradas-simuladas.xlsx'
+    exportar(base, output, quantidade_receitas=1, soldas_por_receita=2, paradas=paradas, demonstracao=True)
+    assert calls == [paradas]
     html = (output / 'index.html').read_text()
     assert 'window.MAVIS_STATIC = true' in html
     assert 'href="./static/liquid.css"' in html
@@ -16,6 +22,7 @@ def test_exportacao_preserva_rotas_relativas_e_opcoes_disponiveis(base, tmp_path
     assert 'href="/static/' not in html
     assert (output / '.nojekyll').exists()
     catalog = json.loads((output / 'data/catalogo.json').read_text())
+    assert catalog['demonstracao'] is True
     assert len(catalog['receitas']) == 1
     recipe = catalog['receitas'][0]
     assert recipe['id'] == 123

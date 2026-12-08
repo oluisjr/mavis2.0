@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MAVIS 2.0 · Monitor de soldagem</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #f1f5f6;
+        color: #254a50;
+        display: grid;
+        place-content: center;
+        min-height: 95vh;
+      }
+      a {
+        color: #126b63;
+      }
+    </style>
+    <script>
+      window.location.replace(
+        new URL(
+          "./docs/" + window.location.search + window.location.hash,
+          window.location.href,
+        ),
+      );
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>MAVIS 2.0</h1>
+      <p>Preparando o monitor de soldagem…</p>
+      <p><a href="./docs/">Abrir a demonstração</a></p>
+    </main>
+  </body>
+</html>

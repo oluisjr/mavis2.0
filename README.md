@@ -65,24 +65,25 @@ python -m scripts.check_weld_full
 
 ## Avaliação pelo GitHub Pages
 
-A pasta `docs/` contém uma publicação estática com 12 receitas e as quatro soldas
-mais recentes de cada uma, além da solda de referência #151336 na receita 123.
-O painel permite escolher receita, solda e sensor, alternar os gráficos de linhas,
-barras e 3D e consultar os últimos apontamentos de manutenção. As análises são
-pré-calculadas pelo mesmo código Python do aplicativo. Os filtros de materiais e
-datas permanecem disponíveis na aplicação Python completa.
+A publicação pública está em https://oluisjr.github.io/mavis2.0/ e utiliza
+**dados inteiramente simulados**, identificados no painel. São 12 receitas,
+48 cenários selecionáveis e quatro sensores. Os gráficos de linha, barras e
+3D, os percentis, os intervalos de confiança e o cenário de oito horas são
+calculados sobre a base sintética. O desempenho exibido é de uma simulação.
 
-Para publicar no repositório `oluisjr/mavis2.0`, abra **Settings → Pages**,
-selecione **Deploy from a branch**, branch **main**, pasta **/docs** e salve.
-O Pages é público. Os cenários usam dados já presentes no repositório público
-original do MAVIS. A previsão permanece experimental e mostra a validação temporal.
+A página inicial encaminha para a aplicação em `docs/`. O Pages pode usar
+**main / (root)**, como está configurado, ou **main /docs**. Os arquivos são
+estáticos e não exigem senha. A versão Python suporta as consultas completas
+por materiais e datas com a base local do operador.
 
-Para atualizar a publicação depois de importar os dados:
+Para reproduzir a demonstração pública:
 
 ```sh
-python -m scripts.importar_soldas
-python -m scripts.exportar_pages
+python -m pip install -r requirements.txt
+python -m scripts.gerar_demonstracao --saida /tmp/mavis-demo
+python -m scripts.exportar_pages --base /tmp/mavis-demo/soldas.parquet --paradas /tmp/mavis-demo/paradas-simuladas.xlsx --demonstracao
 ```
 
-O endereço gerado pelo GitHub Pages aparece nas configurações após o primeiro
-build. A versão estática não exige senha e não executa o servidor Python.
+Para exportar uma base operacional local, use `--base` e `--paradas` com seus
+arquivos. A publicação de dados operacionais em repositório público exige
+confirmar previamente os dados autorizados para divulgação.

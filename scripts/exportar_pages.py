@@ -1,4 +1,4 @@
-"""Exporta cenários reais para uma publicação estática de avaliação no GitHub Pages."""
+"""Exporta cenários para uma publicação estática de avaliação no GitHub Pages."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,8 @@ from app import config, executivo, indicadores, monitor_tendencias, validacao
 from app.weld_store import COUNT, PROGRAM, TIME, WELD, abrir_historico
 
 
-def exportar(base: Path, destino: Path, quantidade_receitas: int = 12, soldas_por_receita: int = 4):
+def exportar(base: Path, destino: Path, quantidade_receitas: int = 12, soldas_por_receita: int = 4,
+             paradas: Path | None = None, demonstracao: bool = False):
     store = abrir_historico(base)
     curvas = store.resumos.loc[store.resumos[COUNT].gt(0)]
     maiores = curvas.groupby(PROGRAM).size().nlargest(quantidade_receitas).index.tolist()
@@ -44,7 +45,7 @@ def exportar(base: Path, destino: Path, quantidade_receitas: int = 12, soldas_po
         (dados_dir / nome).write_text(json.dumps(dados, ensure_ascii=False, allow_nan=False, separators=(',', ':')), encoding='utf-8')
 
     catalogo = {'inicio': curvas[TIME].min().date().isoformat(), 'fim': curvas[TIME].max().date().isoformat(),
-                'soldas': len(curvas), 'receitas': [], 'sensores': [
+                'soldas': len(curvas), 'demonstracao': demonstracao, 'receitas': [], 'sensores': [
                     {'id': s, 'nome': config.NOMES_SENSORES[s].rsplit(' (', 1)[0],
                      'unidade': unidades[s], 'cor': config.CORES[s]} for s in sensores]}
     for receita in sorted(maiores):
@@ -68,7 +69,7 @@ def exportar(base: Path, destino: Path, quantidade_receitas: int = 12, soldas_po
                 escrever(f'mapa-{numero}-{sensor}.json', monitor_tendencias.mapa_curvas(store, numero, sensor))
         print(f'Receita {receita}: {len(amostras)} cenários', flush=True)
     escrever('catalogo.json', catalogo)
-    escrever('manutencao.json', executivo.manutencao(config.DATA_DIR / 'Copiar de Lista de paradas LZC.xlsx'))
+    escrever('manutencao.json', executivo.manutencao(paradas or config.DATA_DIR / 'Copiar de Lista de paradas LZC.xlsx'))
     print(f'Publicação em {destino}. {sum(len(r["amostras"]) for r in catalogo["receitas"])} cenários.', flush=True)
 
 
@@ -78,7 +79,9 @@ if __name__ == '__main__':
     p.add_argument('--saida', type=Path, default=config.BASE_DIR / 'docs')
     p.add_argument('--receitas', type=int, default=12)
     p.add_argument('--soldas', type=int, default=4)
+    p.add_argument('--paradas', type=Path)
+    p.add_argument('--demonstracao', action='store_true')
     args = p.parse_args()
     if args.receitas < 1 or args.soldas < 1:
         p.error('Informe ao menos uma receita e uma solda por receita.')
-    exportar(args.base, args.saida, args.receitas, args.soldas)
+    exportar(args.base, args.saida, args.receitas, args.soldas, args.paradas, args.demonstracao)
