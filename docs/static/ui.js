@@ -41,6 +41,10 @@ export function feedback(id, text = "") {
 }
 
 export async function api(path, options = {}) {
+  if (globalThis.MAVIS_SUPABASE) {
+    const { supabaseApi } = await import("./supabase-api.js");
+    return supabaseApi(path, options);
+  }
   if (globalThis.MAVIS_STATIC) {
     const { staticApi } = await import("./pages-api.js");
     return staticApi(path, options);

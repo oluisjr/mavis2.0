@@ -1,6 +1,6 @@
 # MAVIS 2.0 | Monitoramento e Análise de Variáveis Industriais de Soldagem
 
-Aplicação local em Python e FastAPI, com gráficos interativos em Plotly. O MAVIS consulta um único Parquet e funciona sem CDN.
+Monitoramento de soldagem com interface clara, gráficos de linha e barras, estatística por receita e controle do processo. A versão publicada consulta dados reais no Supabase com autenticação e autorização por conta. A versão local em Python/FastAPI consulta Parquet e funciona sem CDN.
 
 ## Executar no Windows
 
@@ -63,27 +63,85 @@ python -m pytest -q
 python -m scripts.check_weld_full
 ```
 
-## Avaliação pelo GitHub Pages
+## Aplicação publicada e dados reais
 
-A publicação pública está em https://oluisjr.github.io/mavis2.0/ e utiliza
-**dados inteiramente simulados**, identificados no painel. São 12 receitas,
-48 cenários selecionáveis e quatro sensores. Os gráficos de linha, barras e
-3D, os percentis, os intervalos de confiança e o cenário de oito horas são
-calculados sobre a base sintética. O desempenho exibido é de uma simulação.
+Acesse https://oluisjr.github.io/mavis2.0/. O Pages publica o cliente; curvas,
+resumos e manutenção permanecem no Supabase, protegidos por RLS. A conta precisa
+confirmar seu e-mail e estar habilitada na lista privada de acesso. Não há senha
+ou chave administrativa embutida no site. A chave publicável identifica o projeto
+e não concede leitura anônima.
 
-A página inicial encaminha para a aplicação em `docs/`. O Pages pode usar
-**main / (root)**, como está configurado, ou **main /docs**. Os arquivos são
-estáticos e não exigem senha. A versão Python suporta as consultas completas
-por materiais e datas com a base local do operador.
+Clique em **Receber acesso por e-mail**. Digite o código recebido. Se o modelo de
+mensagem do projeto enviar um botão de confirmação/acesso, copie o endereço desse
+botão e cole no campo de acesso; o cliente verifica o token diretamente, sem
+depender da URL de redirecionamento do e-mail. Não compartilhe códigos ou links.
 
-Para reproduzir a demonstração pública:
+Materiais, datas, receita e solda consultam a base protegida. O histórico permite
+buscar qualquer solda do recorte e paginar. **Atualizar** limpa o cache de dados.
+A seção de receita apresenta médias das médias por solda, CV e controle histórico
+por contexto. As comparações de controle conservam materiais, MeasP, espessuras e
+larguras. Selecionar uma solda antiga exclui observações posteriores dessa seção.
+O monitor de curvas mantém o contexto original de receita/materiais/MeasP e indica
+esse escopo. Temperatura continua desabilitada até confirmação operacional.
+
+Para reconstruir a publicação:
 
 ```sh
-python -m pip install -r requirements.txt
-python -m scripts.gerar_demonstracao --saida /tmp/mavis-demo
-python -m scripts.exportar_pages --base /tmp/mavis-demo/soldas.parquet --paradas /tmp/mavis-demo/paradas-simuladas.xlsx --demonstracao
+npm ci
+npm run build:vendor
+python -m scripts.publicar_supabase --url https://SEU-PROJETO.supabase.co --chave-publicavel sb_publishable_SUA_CHAVE
 ```
 
-Para exportar uma base operacional local, use `--base` e `--paradas` com seus
-arquivos. A publicação de dados operacionais em repositório público exige
-confirmar previamente os dados autorizados para divulgação.
+O Pages usa `main / (root)` e encaminha para `docs/`. O publicador remove snapshots
+locais de `docs/data/`. As tabelas e políticas estão em `supabase/schema.sql`.
+A autorização de contas é administrada no banco privado, sem publicar e-mails.
+
+## Pipeline dos TXT WeldNo
+
+O pipeline lê uma pasta ou ZIP, registra SHA-256 por arquivo, valida o cabeçalho,
+a sequência e quantidade de pontos e identifica duplicatas e conflitos. A
+atualização incremental une a base anterior aos novos TXT, exige igualdade de
+aquisição/contexto para soldas repetidas e preserva a base anterior em caso de
+conflito. Não transforma arquivos inválidos em leituras zeradas.
+
+```powershell
+python -m pip install -r requirements-pipeline.txt
+python -m scripts.pipeline_weldno --txt "$env:USERPROFILE\Desktop\weldno" --base-atual data/soldas.parquet --saida data/pipeline --paradas "data/Copiar de Lista de paradas LZC.xlsx" --supabase
+```
+
+Também aceita `--txt weldno.zip`. Sem `--txt` nem `--base`, procura `weldno` na
+Área de Trabalho **da máquina que executa o comando**. Para apenas analisar a
+base já consolidada:
+
+```sh
+python -m scripts.pipeline_weldno --base data/soldas.parquet --saida data/pipeline
+```
+
+Saídas: `receitas.json`, `indicadores.csv`, `resumo.md`, `proveniencia.json` e o
+histórico de execuções em `auditorias/`. Com novos TXT, gera `soldas.parquet`.
+O relatório separa os contextos e calcula média, mediana, dispersão, CV, quantis,
+mudança temporal, IC95% por bootstrap em blocos, faixa robusta, EWMA e CUSUM.
+O relatório offline usa 1.000 reamostragens; o navegador usa 500, com gerador
+reprodutível próprio. Estimativas centrais e curvas são as mesmas; extremos dos
+intervalos podem variar pela reamostragem.
+
+Com `--supabase`, prepara `supabase/manifest.json` e lotes SQL com checksums.
+A calibração usa a planilha de manutenção e separa temporalmente calibração/teste.
+O processo não promove uma frequência descritiva a causa confirmada ou previsão
+validada. Cpk/Ppk não são calculados sem limites de especificação de engenharia.
+
+Para sincronizar, configure `MAVIS_DATABASE_URL` no ambiente do operador com a
+conexão administrativa do projeto (nunca no frontend ou no Git). A sincronização
+valida hashes, usa exclusão mútua, executa todos os lotes em uma transação e confere
+contagens de soldas, curvas e pontos. Divergência desfaz a transação.
+
+```sh
+python -m scripts.sincronizar_supabase --lotes data/pipeline/supabase --verificar
+python -m scripts.sincronizar_supabase --lotes data/pipeline/supabase
+```
+
+Os dados brutos e relatórios operacionais ficam em `data/`, ignorado pelo Git.
+A demonstração sintética continua reproduzível pelos scripts
+`gerar_demonstracao` e `exportar_pages`, em um diretório de saída separado.
+
+Validação do cliente: `npm test`. Validação Python: `python -m pytest -q`.

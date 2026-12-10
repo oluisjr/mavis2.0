@@ -50,7 +50,7 @@ def ler_cabecalho(caminho: Path) -> dict:
         horario = datetime.strptime(campos["Create Time"].zfill(5), "%H:%M:%S" if
                                      campos["Create Time"].count(":") == 2 else "%H:%M").time()
         metadados[TIME] = datetime.combine(data, horario)
-        if caminho.stem != f"WeldNo_{metadados[WELD]}":
+        if caminho.stem.lower() != f"weldno_{metadados[WELD]}":
             raise ValueError("o identificador do cabeçalho não corresponde ao nome do arquivo")
         if min(metadados[PROGRAM], metadados[WELD], metadados["MeasP"]) <= 0:
             raise ValueError("receita, solda e MeasP precisam ser positivos")
@@ -76,7 +76,7 @@ def ler_pontos(caminho: Path, metadados: dict) -> pd.DataFrame:
 def indexar_txt(pasta: Path) -> dict[int, list[tuple[Path, dict]]]:
     por_receita = defaultdict(list)
     encontrados = {}
-    for caminho in sorted(pasta.rglob("WeldNo_*.txt")):
+    for caminho in sorted(p for p in pasta.rglob('*') if p.is_file() and p.suffix.lower() == '.txt' and p.stem.lower().startswith('weldno_')):
         cabecalho = ler_cabecalho(caminho)
         solda = cabecalho[WELD]
         if solda in encontrados:

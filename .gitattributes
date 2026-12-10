@@ -1,0 +1,3 @@
+# Artefatos gerados de dependência; o código de entrada e o lockfile são revisáveis.
+web/vendor/supabase.js -diff -whitespace
+docs/static/vendor/supabase.js -diff -whitespace

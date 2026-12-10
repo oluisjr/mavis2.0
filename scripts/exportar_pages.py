@@ -25,7 +25,7 @@ def exportar(base: Path, destino: Path, quantidade_receitas: int = 12, soldas_po
     dados_dir.mkdir(exist_ok=True)
     web_dir = destino / 'static'
     web_dir.mkdir(exist_ok=True)
-    for nome in ('dashboard.js', 'liquid.css', 'charts.js', 'comparisons.js', 'ui.js', 'pages-api.js'):
+    for nome in ('dashboard.js', 'liquid.css', 'charts.js', 'comparisons.js', 'recipe-panel.js', 'ui.js', 'pages-api.js'):
         shutil.copy2(config.BASE_DIR / 'web' / nome, web_dir / nome)
     assets = destino / 'assets'
     assets.mkdir(exist_ok=True)

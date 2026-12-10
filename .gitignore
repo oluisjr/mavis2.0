@@ -17,3 +17,4 @@ venv/
 # Cenários demonstrativos publicados no GitHub Pages
 !docs/data/
 !docs/data/**
+node_modules/

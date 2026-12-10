@@ -1008,3 +1008,92 @@ main {
     grid-column: 1/-1;
   }
 }
+.history-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.history-controls label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.history-controls input {
+  margin-left: 7px;
+  width: 155px;
+}
+.history-controls button {
+  font-size: 12px;
+}
+.history-weld {
+  padding: 3px 7px;
+  min-height: 27px;
+  color: var(--accent);
+  font-size: 12px;
+  background: #e9f3ef;
+}
+.login #reset-login {
+  font-size: 11px;
+  background: transparent;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.login #login-status {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.login #login-error {
+  color: #9b553a;
+}
+.recipe-analysis {
+  padding: 20px;
+  margin: 20px 0;
+}
+.recipe-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.recipe-stats {
+  width: 100%;
+  font-size: 11px;
+  border-collapse: collapse;
+}
+.recipe-stats th,
+.recipe-stats td {
+  text-align: right;
+  padding: 9px 6px;
+  border-bottom: 1px solid #e0e9eb;
+}
+.recipe-stats th:first-child,
+.recipe-stats td:first-child {
+  text-align: left;
+}
+.recipe-plot {
+  height: 235px;
+  min-width: 0;
+}
+.recipe-grid > div {
+  min-width: 0;
+}
+.recipe-analysis h3 {
+  font-size: 13px;
+  margin: 0;
+}
+.recipe-analysis details {
+  font-size: 11px;
+  margin-top: 14px;
+}
+@media (max-width: 850px) {
+  .recipe-grid {
+    grid-template-columns: 1fr;
+  }
+  .recipe-analysis {
+    padding: 14px;
+  }
+  .recipe-stats {
+    font-size: 10px;
+  }
+}

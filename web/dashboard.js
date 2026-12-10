@@ -10,6 +10,7 @@ import {
 } from "./ui.js";
 import { mapaCurvas, perfil, painelPeriodos } from "./charts.js";
 import { drawComparisons, drawOscillation } from "./comparisons.js";
+import { drawRecipe } from "./recipe-panel.js";
 
 const percent = new Intl.NumberFormat("pt-BR", {
   style: "percent",
@@ -236,9 +237,11 @@ async function renderSensor() {
       : `Todos os pontos comparados ficaram na faixa P05–P95, formada com ${i.referencias} soldas anteriores.`;
   $("profile-title").textContent =
     `Perfil de ${s.nome.toLocaleLowerCase("pt-BR")} (${s.unidade})`;
-  $("full-weld").href = globalThis.MAVIS_STATIC
-    ? `?receita=${selected.receita}&solda=${selected.id}#profile`
-    : `/soldas/${selected.id}`;
+  $("full-weld").href = globalThis.MAVIS_SUPABASE
+    ? "#profile"
+    : globalThis.MAVIS_STATIC
+      ? `?receita=${selected.receita}&solda=${selected.id}#profile`
+      : `/soldas/${selected.id}`;
   const mean = i.tendencia_media;
   $("mean-reading").replaceChildren();
   append($("mean-reading"), "b", null, "Média entre soldas comparáveis. ");
@@ -276,6 +279,7 @@ async function renderSensor() {
       true,
     ),
     loadMap(),
+    drawRecipe(state.panel.receita_analise, s.id),
   ]);
 }
 async function loadMap() {
@@ -452,6 +456,7 @@ async function load(weld = "") {
       $("weld").replaceChildren();
       $("scope").textContent =
         "Nenhuma solda com curva no recorte selecionado.";
+      await liveHistory();
       return;
     }
     $("weld").replaceChildren(
@@ -466,6 +471,7 @@ async function load(weld = "") {
     forecast();
     await renderSensor();
     await detailed();
+    await liveHistory();
   } catch (e) {
     if (!controller.signal.aborted) {
       $("results").hidden = true;
@@ -478,6 +484,77 @@ async function load(weld = "") {
       $("filters").setAttribute("aria-busy", "false");
     }
   }
+}
+async function liveHistory() {
+  if (!globalThis.MAVIS_SUPABASE) return;
+  const { historyRecords } = await import("./supabase-api.js");
+  const rows = await historyRecords(query());
+  let details = $("live-history");
+  if (!details) {
+    details = element("details", "glass detailed");
+    details.id = "live-history";
+    document.querySelector(".page-footer").before(details);
+  }
+  details.replaceChildren();
+  append(
+    details,
+    "summary",
+    null,
+    `Histórico real do recorte · ${count(rows.length)} soldas`,
+  );
+  const controls = append(details, "div", "history-controls");
+  const label = append(controls, "label", null, "Buscar solda ");
+  const input = append(label, "input");
+  input.type = "search";
+  input.inputMode = "numeric";
+  input.placeholder = "Número da solda";
+  const previous = append(controls, "button", null, "Anterior");
+  previous.type = "button";
+  const next = append(controls, "button", null, "Próxima");
+  next.type = "button";
+  const status = append(controls, "span", "method");
+  const table = append(details, "table", "scenario-table"),
+    body = append(table, "tbody");
+  let page = 0;
+  function draw() {
+    const filtered = input.value.trim()
+      ? rows.filter((r) => String(r.id).includes(input.value.trim()))
+      : rows;
+    const pages = Math.max(1, Math.ceil(filtered.length / 50));
+    page = Math.min(page, pages - 1);
+    body.replaceChildren(
+      ...filtered.slice(page * 50, page * 50 + 50).map((w) => {
+        const link = element("button", "history-weld", `#${w.id}`);
+        link.type = "button";
+        link.addEventListener("click", () => {
+          load(String(w.id));
+          $("principal").scrollIntoView({ block: "start" });
+        });
+        return tableRow(
+          link,
+          showTime(w.datahora),
+          `Material ${w.entrada} / ${w.saida}`,
+          `${w.pontos} pontos`,
+        );
+      }),
+    );
+    status.textContent = `Página ${page + 1} de ${pages}`;
+    previous.disabled = page === 0;
+    next.disabled = page >= pages - 1;
+  }
+  input.addEventListener("input", () => {
+    page = 0;
+    draw();
+  });
+  previous.addEventListener("click", () => {
+    page--;
+    draw();
+  });
+  next.addEventListener("click", () => {
+    page++;
+    draw();
+  });
+  draw();
 }
 async function detailed() {
   if (!document.querySelector(".detailed").open) return;
@@ -589,7 +666,27 @@ function episodes() {
     "Recorrência por componente, apurada no histórico. A semelhança entre condições dos sensores e esses episódios ainda requer vínculo de ativo confirmado.",
   );
 }
+let codeRequested = false;
+function setupSupabaseLogin() {
+  if (!globalThis.MAVIS_SUPABASE) return;
+  codeRequested = false;
+  $("email-label").hidden = false;
+  $("login-email").required = true;
+  $("login-email").readOnly = false;
+  $("password-label").hidden = true;
+  $("login-form").elements.senha.required = false;
+  $("otp-label").hidden = true;
+  $("login-code").required = false;
+  $("login-code").value = "";
+  $("reset-login").hidden = true;
+  $("login-status").textContent =
+    "Use o e-mail autorizado para consultar a base operacional.";
+  $("login-form").querySelector("button").textContent =
+    "Receber acesso por e-mail";
+}
 function showLogin() {
+  setupSupabaseLogin();
+  $("live-history")?.remove();
   $("workspace").hidden = true;
   $("startup").hidden = true;
   $("login").hidden = false;
@@ -650,6 +747,22 @@ async function start(session) {
   if (state.catalog.receitas.some((r) => String(r.id) === preferred))
     $("recipe").value = preferred;
   materialOptions();
+  if (globalThis.MAVIS_SUPABASE) {
+    message(
+      "pages-note",
+      "BASE REAL · Consultas autenticadas ao Supabase · Receita, materiais, datas e solda atualizam as análises.",
+    );
+    const historyNav = document.querySelector(
+      '.masthead nav a[href="/soldas"]',
+    );
+    if (historyNav) {
+      historyNav.href = "#live-history";
+      historyNav.addEventListener("click", () => {
+        const section = $("live-history");
+        if (section) section.open = true;
+      });
+    }
+  }
   if (state.catalog.demonstracao) {
     document.querySelector(".line-badge").textContent = "DADOS SIMULADOS";
     document.querySelector(".prediction .badge").textContent = "Simulação";
@@ -664,8 +777,12 @@ async function start(session) {
     `${state.catalog.demonstracao ? "Demonstração · " : globalThis.MAVIS_STATIC ? "Avaliação · " : ""}Base até ${showDate(state.catalog.fim)}`;
   await Promise.allSettled([load(url.get("solda") ?? ""), maintenance()]);
 }
-$("filters").addEventListener("submit", (e) => {
+$("filters").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (globalThis.MAVIS_SUPABASE) {
+    const { refreshData } = await import("./supabase-api.js");
+    refreshData();
+  }
   load();
 });
 $("recipe").addEventListener("change", () => {
@@ -705,6 +822,28 @@ $("login-form").addEventListener("submit", async (e) => {
   const button = e.target.querySelector("button");
   button.disabled = true;
   try {
+    if (globalThis.MAVIS_SUPABASE) {
+      const { requestCode, verifyCode } = await import("./supabase-api.js");
+      const email = e.target.elements.email.value.trim();
+      $("login-error").textContent = "";
+      if (!codeRequested) {
+        await requestCode(email);
+        codeRequested = true;
+        $("login-email").readOnly = true;
+        $("otp-label").hidden = false;
+        $("login-code").required = true;
+        $("reset-login").hidden = false;
+        $("login-status").textContent =
+          "Confira seu e-mail e a pasta de spam. Digite o código recebido. Se a mensagem trouxer um botão de acesso, copie o endereço desse botão e cole neste campo, sem abri-lo.";
+        button.textContent = "Entrar";
+        $("login-code").focus();
+      } else {
+        await verifyCode(email, e.target.elements.code.value.trim());
+        e.target.reset();
+        await start({ senha_configurada: true });
+      }
+      return;
+    }
     await api("sessao", {
       method: "POST",
       body: JSON.stringify({ senha: e.target.elements.senha.value }),
@@ -723,10 +862,15 @@ $("logout").addEventListener("click", async () => {
   state.mapRequest?.abort();
   showLogin();
 });
+$("reset-login").addEventListener("click", setupSupabaseLogin);
+setupSupabaseLogin();
 try {
   const s = await api("sessao");
   if (s.autorizado) await start(s);
   else showLogin();
 } catch (e) {
-  $("startup").textContent = e.message;
+  if (globalThis.MAVIS_SUPABASE && e.status === 403) {
+    showLogin();
+    $("login-error").textContent = e.message;
+  } else $("startup").textContent = e.message;
 }

@@ -1,0 +1,107 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
+import {
+  decodeCurve,
+  comparable,
+  periodHistory,
+  recipeOverview,
+  buildForecast,
+} from "../web/supabase-analytics.js";
+const catalog = {
+  sensor_order: ["CORRENTE"],
+  scales: { CORRENTE: 10 },
+  sensores: [{ id: "CORRENTE", nome: "Corrente", unidade: "kA" }],
+};
+const row = (id, value = 100, extra = {}) => ({
+  weld_id: id,
+  recipe_id: 123,
+  recorded_at: new Date(Date.UTC(2025, 0, 1, 0, id)).toISOString().slice(0, 19),
+  points: 3,
+  material_in: 2,
+  material_out: 3,
+  measp: 3,
+  thickness_in: 1,
+  thickness_out: 1,
+  width_in: 1000,
+  width_out: 1000,
+  means: [value / 10],
+  features: [[0, value / 10, value / 10]],
+  ...extra,
+});
+test("lossless curve round trip and engineering scale", async () => {
+  const raw = [1, 2, 3, 100, 120, 63806],
+    buffer = Buffer.alloc(48);
+  raw.forEach((v, i) => buffer.writeDoubleLE(v, i * 8));
+  const decoded = await decodeCurve(
+    {
+      encoding: "mavis-f64-zlib-v1",
+      payload: deflateSync(buffer).toString("base64"),
+    },
+    catalog,
+  );
+  assert.deepEqual(decoded, { points: [1, 2, 3], CORRENTE: [10, 12, 6380.6] });
+  await assert.rejects(() => decodeCurve({ encoding: "unknown" }, catalog));
+});
+test("reference excludes future, different materials and same timestamp", () => {
+  const target = row(50),
+    rows = [row(1), row(49, 100, { material_in: 4 }), row(50), row(51)];
+  assert.deepEqual(
+    comparable(rows, target).map((r) => r.weld_id),
+    [1],
+  );
+});
+test("calendar retains missing days and does not create zero measurements", () => {
+  const result = periodHistory(
+    [
+      row(1, 100, { recorded_at: "2025-01-01T10:00:00" }),
+      row(2, 120, { recorded_at: "2025-01-03T10:00:00" }),
+    ],
+    "CORRENTE",
+    catalog,
+    "dia",
+  );
+  assert.equal(result.length, 3);
+  assert.equal(result[1].p90, null);
+  assert.equal(result[1].validas, 0);
+  assert.equal(result[2].pico, 12);
+});
+test("recipe control freezes baseline, stratifies dimensions and excludes later welds", () => {
+  const rows = Array.from({ length: 100 }, (_, i) =>
+    row(i, i < 70 ? 100 : 120),
+  );
+  rows.push(row(101, 999), row(2, 999, { width_in: 2000 }));
+  const report = recipeOverview(rows, row(99), catalog),
+    s = report.sensors[0];
+  assert.equal(report.contexts, 100);
+  assert.equal(s.initial, 10);
+  assert.equal(s.final, 12);
+  assert.equal(s.pct, 20);
+  assert.equal(s.outside, 30);
+  assert.equal(s.ewmaAlert, true);
+  assert.equal(s.cusumAlert, true);
+  assert.match(s.text, /subiu 20.0%/);
+  assert.deepEqual(s.ci, [2, 2]);
+  const stable = recipeOverview(
+    Array.from({ length: 100 }, (_, i) => row(i)),
+    row(99),
+    catalog,
+  ).sensors[0];
+  assert.equal(stable.outside, 0);
+  assert.equal(stable.ewmaAlert, false);
+  assert.equal(stable.cusumAlert, false);
+});
+test("prediction refuses a calibration origin and insufficient windows", () => {
+  const validation = {
+    inicio_teste: "2025-02-01",
+    modelos: { curvas: { calibracao_com_aviso: { casos: 1, total: 10 } } },
+  };
+  assert.equal(
+    buildForecast(validation, "2025-01-01T00:00:00", []).estado,
+    "sem_modelo",
+  );
+  assert.equal(
+    buildForecast(validation, "2025-02-02T00:00:00", []).estado,
+    "insuficiente",
+  );
+});

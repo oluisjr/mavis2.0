@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "esbuild": "0.28.2"
+  },
+  "name": "mavis2.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "esbuild web/vendor/supabase-entry.js --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=web/vendor/supabase.js"
+  }
+}

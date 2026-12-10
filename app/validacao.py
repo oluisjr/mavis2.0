@@ -66,7 +66,7 @@ def pontuar(soldas: pd.DataFrame) -> pd.DataFrame:
     colunas = [*sensores, *curvas]
     dados = soldas.loc[soldas[COUNT].gt(0)].sort_values([TIME, WELD], kind="stable").reset_index(drop=True)
     medidas = dados[colunas].apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan)
-    saida = dados[[TIME]].assign(media=np.nan, curvas=np.nan)
+    saida = dados[[TIME, WELD]].assign(media=np.nan, curvas=np.nan)
     if not sensores:
         return saida.iloc[:0]
     contextos = dados.groupby([PROGRAM, *CONTEXT], sort=False, dropna=True).indices
