@@ -1,4 +1,4 @@
-import { createClient } from "./vendor/supabase.js?v=f4ebe11e2759";
+import { createClient } from "./vendor/supabase.js?v=59c279e44daf";
 import {
   buildPanel,
   buildMap,
@@ -6,7 +6,7 @@ import {
   decodeCurve,
   comparable,
   recipeOverview,
-} from "./supabase-analytics.js?v=f4ebe11e2759";
+} from "./supabase-analytics.js?v=59c279e44daf";
 const config = globalThis.MAVIS_SUPABASE;
 const client = createClient(config.url, config.key, {
   auth: {
@@ -36,6 +36,28 @@ function fail(error) {
     new Error(error.message ?? "Não foi possível consultar o banco."),
     { status: error.status ?? 400 },
   );
+}
+function authFail(error) {
+  const messages = {
+    invalid_credentials: "E-mail ou senha incorretos.",
+    email_not_confirmed: "Confirme seu e-mail antes de entrar.",
+    otp_expired:
+      "Código inválido ou expirado. Confira o código recebido ou solicite outro.",
+    over_email_send_rate_limit:
+      "Limite de envio de códigos atingido. Entre com sua senha ou tente mais tarde.",
+    over_request_rate_limit:
+      "Muitas tentativas. Aguarde um pouco antes de tentar novamente.",
+    email_address_not_authorized:
+      "O envio de códigos ainda não está liberado para este e-mail. Entre com sua senha.",
+  };
+  fail({
+    ...error,
+    message:
+      messages[error.code] ??
+      (error.status === 429
+        ? messages.over_request_rate_limit
+        : "Não foi possível entrar. Confira seus dados e tente novamente."),
+  });
 }
 async function result(query) {
   const r = await query;
@@ -148,31 +170,29 @@ async function forecast(target, validation) {
   return buildForecast(validation, origin, rows);
 }
 export async function requestCode(email) {
+  if (!config.otpReady)
+    throw new Error(
+      "Use e-mail e senha enquanto o acesso por código é configurado.",
+    );
   const { error } = await client.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: true },
+    options: { shouldCreateUser: false, emailRedirectTo: config.siteUrl },
   });
-  if (error) fail(error);
+  if (error) authFail(error);
 }
 export async function verifyCode(email, token) {
-  let credentials = { email, token, type: "email" };
-  if (token.startsWith("https://")) {
-    const link = new URL(token),
-      type = link.searchParams.get("type"),
-      hash = link.searchParams.get("token");
-    if (
-      link.origin !== new URL(config.url).origin ||
-      link.pathname !== "/auth/v1/verify" ||
-      !hash ||
-      !["signup", "magiclink", "email"].includes(type)
-    )
-      throw new Error(
-        "Cole o link de acesso enviado pelo Supabase deste projeto.",
-      );
-    credentials = { token_hash: hash, type };
-  }
-  const { error } = await client.auth.verifyOtp(credentials);
-  if (error) fail(error);
+  if (!/^[0-9]{6,10}$/.test(token))
+    throw new Error("Digite somente o código numérico recebido por e-mail.");
+  const { error } = await client.auth.verifyOtp({
+    email,
+    token,
+    type: "email",
+  });
+  if (error) authFail(error);
+}
+export async function signInPassword(email, password) {
+  const { error } = await client.auth.signInWithPassword({ email, password });
+  if (error) authFail(error);
 }
 export async function supabaseApi(path, options = {}) {
   if (options.signal?.aborted)
@@ -235,7 +255,7 @@ export async function supabaseApi(path, options = {}) {
     if (!cat.sensores.some((s) => s.id === sensor))
       throw new Error("Sensor inválido.");
     const rows = await recipeRows(target.recipe_id);
-    const { mapPlan } = await import("./supabase-analytics.js?v=f4ebe11e2759");
+    const { mapPlan } = await import("./supabase-analytics.js?v=59c279e44daf");
     const plan = mapPlan(rows, target, sensor, cat),
       decoded = await curves(plan.needed);
     return buildMap(rows, target, sensor, cat, decoded);
@@ -243,7 +263,7 @@ export async function supabaseApi(path, options = {}) {
   throw new Error("Consulta não disponível no MAVIS.");
 }
 export async function historyRecords(params) {
-  const { weldRecord } = await import("./supabase-analytics.js?v=f4ebe11e2759");
+  const { weldRecord } = await import("./supabase-analytics.js?v=59c279e44daf");
   return filtered(await recipeRows(Number(params.get("receita"))), params)
     .slice()
     .reverse()

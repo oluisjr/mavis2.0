@@ -27,8 +27,22 @@
     </header>
     <main id="principal">
       <section id="login" class="glass login" hidden>
-        <h1>Acesso ao MAVIS</h1>
-        <p>Entre para consultar o histórico de soldagem.</p>
+        <p class="eyebrow">INTELIGÊNCIA DA SOLDAGEM</p>
+        <h1>Entre no MAVIS</h1>
+        <p>Seus indicadores, análises e histórico em um só lugar.</p>
+        <div
+          id="login-methods"
+          class="login-methods"
+          hidden
+          aria-label="Forma de acesso"
+        >
+          <button id="login-with-password" type="button" aria-pressed="true">
+            E-mail e senha
+          </button>
+          <button id="login-with-code" type="button" aria-pressed="false">
+            Código por e-mail
+          </button>
+        </div>
         <form id="login-form">
           <label id="email-label" hidden
             >E-mail<input
@@ -38,10 +52,14 @@
               autocomplete="email"
           /></label>
           <label id="otp-label" hidden
-            >Código ou link recebido por e-mail<input
+            >Código recebido por e-mail<input
               id="login-code"
               name="code"
               autocomplete="one-time-code"
+              inputmode="numeric"
+              pattern="[0-9]{6,10}"
+              minlength="6"
+              maxlength="10"
           /></label>
           <label id="password-label"
             >Senha<input
@@ -49,13 +67,11 @@
               type="password"
               autocomplete="current-password"
               required /></label
-          ><button class="primary">Entrar</button>
+          ><button id="login-submit" class="primary">Entrar</button>
         </form>
         <p id="login-status" role="status"></p>
         <p id="login-error" role="alert"></p>
-        <button id="reset-login" type="button" hidden>
-          Usar outro e-mail ou solicitar novo código
-        </button>
+        <button id="reset-login" type="button" hidden>Voltar</button>
       </section>
       <p id="startup" role="status">Preparando o monitor…</p>
       <div id="workspace" hidden>
@@ -88,6 +104,14 @@
           Atualizando análises…
         </p>
         <div id="results" hidden>
+          <section
+            class="glass executive-reading"
+            aria-labelledby="executive-title"
+          >
+            <h2 id="executive-title">Leitura executiva</h2>
+            <p id="executive-summary"></p>
+            <p id="executive-attention" class="method"></p>
+          </section>
           <div class="section-label">
             <h2>Sensores da solda selecionada</h2>
             <span

@@ -71,10 +71,14 @@ confirmar seu e-mail e estar habilitada na lista privada de acesso. Não há sen
 ou chave administrativa embutida no site. A chave publicável identifica o projeto
 e não concede leitura anônima.
 
-Clique em **Receber acesso por e-mail**. Digite o código recebido. Se o modelo de
-mensagem do projeto enviar um botão de confirmação/acesso, copie o endereço desse
-botão e cole no campo de acesso; o cliente verifica o token diretamente, sem
-depender da URL de redirecionamento do e-mail. Não compartilhe códigos ou links.
+Entre com o e-mail e a senha da sua conta do MAVIS. Esse acesso não envia
+mensagens e não depende do endereço de redirecionamento do Supabase. O login
+administrativo no dashboard do Supabase é separado do acesso ao aplicativo.
+
+A opção de código numérico por e-mail fica habilitada somente depois de salvar
+a URL pública e os modelos com `{{ .Token }}` no projeto. O app não aceita links
+colados no lugar do código. As instruções e os limites do envio gratuito estão
+em [supabase/AUTH.md](supabase/AUTH.md). Nenhum serviço pago foi contratado.
 
 Materiais, datas, receita e solda consultam a base protegida. O histórico permite
 buscar qualquer solda do recorte e paginar. **Atualizar** limpa o cache de dados.

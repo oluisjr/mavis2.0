@@ -1,1 +1,1 @@
-window.MAVIS_SUPABASE = {"url": "https://sadrythvceijkiybfbvz.supabase.co", "key": "sb_publishable_4qnzOq_ZZL0MISsvFHGzQA_GACip1Nm"};
+window.MAVIS_SUPABASE = {"url": "https://sadrythvceijkiybfbvz.supabase.co", "key": "sb_publishable_4qnzOq_ZZL0MISsvFHGzQA_GACip1Nm", "siteUrl": "https://oluisjr.github.io/mavis2.0/docs/", "otpReady": false};

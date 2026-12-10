@@ -150,6 +150,30 @@ function changeText(change, unit, type = "oscilação") {
     return `A ${type} se manteve próxima entre o início e o fim.`;
   return `A ${type} apresentou ${delta > 0 ? "alta" : "queda"} de ${value}.`;
 }
+function executiveReading() {
+  const sensors = state.catalog.sensores;
+  const candidates = sensors
+    .map((s) => ({
+      sensor: s,
+      change: state.panel.indicadores[s.id].tendencia_media,
+    }))
+    .filter((item) => item.change?.percentual != null)
+    .sort(
+      (a, b) => Math.abs(b.change.percentual) - Math.abs(a.change.percentual),
+    );
+  const leading = candidates[0];
+  $("executive-summary").textContent = leading
+    ? `${leading.sensor.nome}: ${changeText(leading.change, leading.sensor.unidade, "média")} ${fmt(leading.change.inicial)} → ${fmt(leading.change.final)} ${leading.sensor.unidade}, comparando ${leading.change.por_grupo} soldas em cada grupo. IC95% da diferença: ${leading.change.ic95.map(fmt).join(" a ")} ${leading.sensor.unidade}. Maior variação percentual observada entre os sensores.`
+    : "O recorte ainda não reúne soldas comparáveis suficientes para afirmar uma mudança nas médias. As leituras medidas estão disponíveis abaixo.";
+  const investigate = sensors.filter((s) =>
+    ["elevada", "pico", "perfil"].includes(
+      state.panel.indicadores[s.id].triagem.estado,
+    ),
+  );
+  $("executive-attention").textContent = investigate.length
+    ? `Prioridade de verificação: ${investigate.map((s) => s.nome.toLocaleLowerCase("pt-BR")).join(", ")}. Confira as evidências dos sensores; a triagem não confirma a causa da falha.`
+    : "Nenhum sinal elevado de triagem pelos critérios atuais. Variações inconclusivas continuam indicadas em cada sensor.";
+}
 function stats() {
   const s = active(),
     i = state.panel.indicadores[s.id];
@@ -468,6 +492,7 @@ async function load(weld = "") {
     $("scope").textContent =
       `Solda #${data.selecionada.id} · ${showTime(data.selecionada.datahora)} · ${count(data.soldas)} soldas no recorte`;
     drawSensors();
+    executiveReading();
     forecast();
     await renderSensor();
     await detailed();
@@ -667,22 +692,33 @@ function episodes() {
   );
 }
 let codeRequested = false;
-function setupSupabaseLogin() {
+let loginMode = globalThis.MAVIS_SUPABASE?.otpReady ? "code" : "password";
+function setupSupabaseLogin(mode = loginMode) {
   if (!globalThis.MAVIS_SUPABASE) return;
+  loginMode = mode;
+  const codeMode =
+    mode === "code" && Boolean(globalThis.MAVIS_SUPABASE.otpReady);
+  $("login-methods").hidden = !globalThis.MAVIS_SUPABASE.otpReady;
+  $("login-with-password").setAttribute("aria-pressed", String(!codeMode));
+  $("login-with-code").setAttribute("aria-pressed", String(codeMode));
   codeRequested = false;
   $("email-label").hidden = false;
   $("login-email").required = true;
   $("login-email").readOnly = false;
-  $("password-label").hidden = true;
-  $("login-form").elements.senha.required = false;
+  $("password-label").hidden = codeMode;
+  $("login-form").elements.senha.required = !codeMode;
+  $("login-form").elements.senha.value = "";
   $("otp-label").hidden = true;
   $("login-code").required = false;
   $("login-code").value = "";
   $("reset-login").hidden = true;
-  $("login-status").textContent =
-    "Use o e-mail autorizado para consultar a base operacional.";
-  $("login-form").querySelector("button").textContent =
-    "Receber acesso por e-mail";
+  $("login-error").textContent = "";
+  $("login-status").textContent = codeMode
+    ? "Use o e-mail autorizado. Você receberá um código para entrar."
+    : "Use o e-mail e a senha da sua conta do MAVIS.";
+  $("login-form").querySelector("button").textContent = codeMode
+    ? "Receber código"
+    : "Entrar";
 }
 function showLogin() {
   setupSupabaseLogin();
@@ -750,7 +786,7 @@ async function start(session) {
   if (globalThis.MAVIS_SUPABASE) {
     message(
       "pages-note",
-      "BASE REAL · Consultas autenticadas ao Supabase · Receita, materiais, datas e solda atualizam as análises.",
+      "BASE OPERACIONAL · Selecione receita, materiais e período para analisar os sensores.",
     );
     const historyNav = document.querySelector(
       '.masthead nav a[href="/soldas"]',
@@ -823,9 +859,17 @@ $("login-form").addEventListener("submit", async (e) => {
   button.disabled = true;
   try {
     if (globalThis.MAVIS_SUPABASE) {
-      const { requestCode, verifyCode } = await import("./supabase-api.js");
+      const { requestCode, verifyCode, signInPassword } = await import(
+        "./supabase-api.js"
+      );
       const email = e.target.elements.email.value.trim();
       $("login-error").textContent = "";
+      if (loginMode === "password") {
+        await signInPassword(email, e.target.elements.senha.value);
+        e.target.reset();
+        await start({ senha_configurada: true });
+        return;
+      }
       if (!codeRequested) {
         await requestCode(email);
         codeRequested = true;
@@ -834,7 +878,7 @@ $("login-form").addEventListener("submit", async (e) => {
         $("login-code").required = true;
         $("reset-login").hidden = false;
         $("login-status").textContent =
-          "Confira seu e-mail e a pasta de spam. Digite o código recebido. Se a mensagem trouxer um botão de acesso, copie o endereço desse botão e cole neste campo, sem abri-lo.";
+          "Código solicitado. Confira seu e-mail e a pasta de spam e digite os números recebidos.";
         button.textContent = "Entrar";
         $("login-code").focus();
       } else {
@@ -862,7 +906,13 @@ $("logout").addEventListener("click", async () => {
   state.mapRequest?.abort();
   showLogin();
 });
-$("reset-login").addEventListener("click", setupSupabaseLogin);
+$("reset-login").addEventListener("click", () => setupSupabaseLogin());
+$("login-with-password").addEventListener("click", () =>
+  setupSupabaseLogin("password"),
+);
+$("login-with-code").addEventListener("click", () =>
+  setupSupabaseLogin("code"),
+);
 globalThis.addEventListener("mavis-auth-changed", () => {
   state.request?.abort();
   state.mapRequest?.abort();

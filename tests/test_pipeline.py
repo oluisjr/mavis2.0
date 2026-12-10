@@ -83,6 +83,13 @@ def test_zip_rejects_path_traversal_and_publication_contains_no_data(tmp_path):
     html = (site / 'index.html').read_text()
     assert 'supabase-config.js' in html and 'MAVIS_STATIC' not in html
     assert (site / 'static/vendor/supabase.js').exists()
+    config_text=(site / 'supabase-config.js').read_text()
+    settings=json.loads(config_text.split(' = ',1)[1].rstrip(';\n'))
+    assert settings['otpReady'] is False
+    assert settings['siteUrl'] == 'https://oluisjr.github.io/mavis2.0/docs/'
+    assert 'localhost' not in config_text
+    publish(site, 'https://example.supabase.co', 'sb_publishable_example', otp_ready=True)
+    assert '"otpReady": true' in (site / 'supabase-config.js').read_text()
     with pytest.raises(ValueError, match='secretas'):
         publish(site, 'https://example.supabase.co', 'service_role_secret')
 

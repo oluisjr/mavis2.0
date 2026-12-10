@@ -1,4 +1,4 @@
-import { $, element, fmt, count, showTime, tableRow } from "./ui.js?v=f4ebe11e2759";
+import { $, element, fmt, count, showTime, tableRow } from "./ui.js?v=59c279e44daf";
 const plotConfig = {
   responsive: true,
   displayModeBar: false,
