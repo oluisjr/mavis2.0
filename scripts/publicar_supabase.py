@@ -9,7 +9,7 @@ from plotly.offline import get_plotlyjs
 from app import config
 
 
-def publish(destination: Path, url: str, key: str, otp_ready=False):
+def publish(destination: Path, url: str, key: str):
     if not url.startswith('https://') or not key.startswith('sb_publishable_'):
         raise ValueError('Use a URL HTTPS e a chave publicável do Supabase. Chaves secretas não são aceitas.')
     destination.mkdir(parents=True, exist_ok=True)
@@ -18,9 +18,9 @@ def publish(destination: Path, url: str, key: str, otp_ready=False):
         shutil.rmtree(destination / 'data')
     for folder in ('static', 'assets'):
         (destination / folder).mkdir(exist_ok=True)
-    names = ('dashboard.js', 'liquid.css', 'charts.js', 'comparisons.js', 'recipe-panel.js', 'operator-insights.js', 'ui.js', 'supabase-api.js', 'supabase-analytics.js')
+    names = ('dashboard.js', 'liquid.css', 'charts.js', 'comparisons.js', 'recipe-panel.js', 'operator-insights.js', 'access-panel.js', 'ui.js', 'supabase-api.js', 'supabase-analytics.js')
     site_url='https://oluisjr.github.io/mavis2.0/docs/'
-    settings={'url':url,'key':key,'siteUrl':site_url,'otpReady':otp_ready}
+    settings={'url':url,'key':key,'siteUrl':site_url,'accessMode':'tokens'}
     version = hashlib.sha256(b''.join((config.BASE_DIR / 'web' / name).read_bytes() for name in names) + (config.BASE_DIR / 'web/vendor/supabase.js').read_bytes() + json.dumps(settings).encode()).hexdigest()[:12]
     for name in names:
         source = (config.BASE_DIR / 'web' / name).read_text(encoding='utf-8')
@@ -50,6 +50,5 @@ if __name__ == '__main__':
     p.add_argument('--saida', type=Path, default=config.BASE_DIR / 'docs')
     p.add_argument('--url', required=True)
     p.add_argument('--chave-publicavel', required=True)
-    p.add_argument('--otp-pronto',action='store_true',help='Habilitar somente após salvar os modelos de e-mail com {{ .Token }} e a URL pública no projeto.')
     args = p.parse_args()
-    publish(args.saida, args.url, args.chave_publicavel, args.otp_pronto)
+    publish(args.saida, args.url, args.chave_publicavel)

@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#eef4f5" />
     <title>MAVIS · Inteligência da soldagem</title>
     <link rel="icon" href="./assets/mavis.png" />
-    <link rel="stylesheet" href="./static/liquid.css?v=994b0baf9cb3" />
+    <link rel="stylesheet" href="./static/liquid.css?v=33c7ab4ce51d" />
     <script defer src="./assets/plotly.js"></script>
-    <script src="./supabase-config.js?v=994b0baf9cb3"></script>
-    <script type="module" src="./static/dashboard.js?v=994b0baf9cb3"></script>
+    <script src="./supabase-config.js?v=33c7ab4ce51d"></script>
+    <script type="module" src="./static/dashboard.js?v=33c7ab4ce51d"></script>
   </head>
   <body>
     <a class="skip" href="#principal">Ir ao conteúdo</a>
@@ -69,51 +69,21 @@
           <p class="eyebrow">SEU PAINEL DE CONTROLE</p>
           <h1>Acesse o MAVIS</h1>
           <p class="login-subtitle">Entre para acompanhar sua operação.</p>
-          <div
-            id="login-methods"
-            class="login-methods"
-            role="group"
-            hidden
-            aria-label="Forma de acesso"
-          >
-            <button id="login-with-password" type="button" aria-pressed="true">
-              E-mail e senha
-            </button>
-            <button id="login-with-code" type="button" aria-pressed="false">
-              Código por e-mail
-            </button>
-          </div>
           <form id="login-form">
-            <label id="email-label" hidden
-              >E-mail<input
-                id="login-email"
-                name="email"
-                type="email"
-                placeholder="seu@email.com"
-                autocomplete="email"
-            /></label>
-            <label id="otp-label" hidden
-              >Código recebido por e-mail<input
-                id="login-code"
-                name="code"
-                autocomplete="one-time-code"
-                inputmode="numeric"
-                pattern="[0-9]{6,10}"
-                minlength="6"
-                maxlength="10"
-            /></label>
             <label id="password-label"
-              >Senha<span class="password-field"
+              >Token de acesso<span class="password-field"
                 ><input
                   id="login-password"
-                  name="senha"
+                  name="token"
                   type="password"
-                  autocomplete="current-password"
-                  placeholder="Digite sua senha"
+                  autocomplete="off"
+                  spellcheck="false"
+                  autocapitalize="none"
+                  placeholder="Cole seu token de acesso"
                   required /><button
                   id="toggle-password"
                   type="button"
-                  aria-label="Mostrar senha"
+                  aria-label="Mostrar token"
                   aria-pressed="false"
                 >
                   <svg
@@ -134,7 +104,6 @@
           </form>
           <p id="login-status" role="status"></p>
           <p id="login-error" role="alert"></p>
-          <button id="reset-login" type="button" hidden>Voltar</button>
           <div class="login-security">
             <svg
               width="14"
@@ -147,7 +116,7 @@
             >
               <rect x="5" y="10" width="14" height="11" rx="2" />
               <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
-            >Acesso restrito às contas autorizadas.
+            >Acesso identificado e registrado.
           </div>
         </div>
       </section>

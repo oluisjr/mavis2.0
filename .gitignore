@@ -18,3 +18,8 @@ venv/
 !docs/data/
 !docs/data/**
 node_modules/
+
+# Credenciais de acesso: nunca publicar
+private/
+*access-tokens*.json
+*access-tokens*.txt

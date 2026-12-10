@@ -85,11 +85,12 @@ def test_zip_rejects_path_traversal_and_publication_contains_no_data(tmp_path):
     assert (site / 'static/vendor/supabase.js').exists()
     config_text=(site / 'supabase-config.js').read_text()
     settings=json.loads(config_text.split(' = ',1)[1].rstrip(';\n'))
-    assert settings['otpReady'] is False
+    assert settings['accessMode'] == 'tokens'
     assert settings['siteUrl'] == 'https://oluisjr.github.io/mavis2.0/docs/'
     assert 'localhost' not in config_text
-    publish(site, 'https://example.supabase.co', 'sb_publishable_example', otp_ready=True)
-    assert '"otpReady": true' in (site / 'supabase-config.js').read_text()
+    assert (site / 'static/access-panel.js').exists()
+    assert 'login-email' not in html
+    assert 'name="token"' in html
     with pytest.raises(ValueError, match='secretas'):
         publish(site, 'https://example.supabase.co', 'service_role_secret')
 

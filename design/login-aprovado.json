@@ -1,0 +1,14 @@
+{
+  "commit": "9433b8adf37177e3afb8440c80b755131ac95bb4",
+  "login_html_sha256": "d6788b62e24b2fde7dcc29ff2fcf7c48649178fe6e239010f0522b7425906385",
+  "viewport": [
+    1680,
+    1100
+  ],
+  "card_size": [
+    950,
+    591.46875
+  ],
+  "note": "Visual aprovado preservado. A pedido do usuário, substituir e-mail e senha por um campo de token; manter cartão, identidade visual, cores, tipografia e ilustração. Referência original arquivada.",
+  "intro_html_sha256": "0bf316736f987da9c99a691e6b5d87fa07437dc65c5070aebea31c8bb440272c"
+}

@@ -1663,3 +1663,35 @@ main {
     margin-bottom: 0;
   }
 }
+
+/* Encaixe externo do login aprovado. O cartão mantém dimensões e aparência. */
+body.is-locked {display:flex;flex-direction:column;min-height:100svh;}
+.is-locked .masthead {flex-shrink:0;}
+.is-locked main {flex:1;min-height:0;width:100%;margin-block:0;padding-block:0;}
+.is-locked .login {margin-block:0;}
+
+/* Área recolhida de rastreabilidade; não altera o cartão de login aprovado. */
+.access-identity {font-size:11px;color:var(--muted);margin:0 0 10px;}
+.access-panel {margin-top:18px;padding:18px;}
+.access-panel > .support {margin:12px 0;font-size:12px;}
+.access-controls {display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;}
+.access-feedback {font-size:12px;min-height:18px;color:var(--muted);}
+.access-table-wrap {overflow-x:auto;margin-top:12px;}
+.access-table-wrap table {width:100%;min-width:760px;font-size:11px;}
+.access-table-wrap th {text-align:left;font-weight:600;padding:10px;}
+.access-table-wrap td {vertical-align:top;padding:10px;max-width:290px;}
+.access-table-wrap small {display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere;margin-top:4px;}
+.access-table-wrap [data-event="login_failed"] {color:#a34637;}
+.access-reference {font-family:monospace;}
+.access-admin {margin-top:20px;}
+.token-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;}
+.token-card {padding:18px;border:1px solid #d4e1dd;border-radius:14px;background:#ffffff80;}
+.token-card h3 {font-size:14px;margin:0 0 10px;}
+.token-card label {display:flex;flex-direction:column;gap:5px;font-size:11px;margin:12px 0;}
+.token-card input,.token-card textarea {width:100%;min-width:0;}
+.token-card .token-enabled {flex-direction:row;align-items:center;justify-content:space-between;}
+.token-enabled input {width:18px;height:18px;min-height:18px;}
+.token-card .support {font-size:10px;line-height:1.6;margin:8px 0;}
+.token-state {font-size:10px;font-weight:600;color:var(--condition);}
+.token-rotate {margin-top:14px;font-size:11px;}
+.token-rotate textarea {margin-top:12px;min-height:75px;overflow-wrap:anywhere;font-family:monospace;font-size:12px;}

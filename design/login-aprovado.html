@@ -1,0 +1,124 @@
+<section id="login" class="glass login" hidden>
+        <aside class="login-intro">
+          <div class="login-brand">
+            <img src="/assets/mavis.png" alt="" /><span>MAVIS</span>
+          </div>
+          <p class="eyebrow">INTELIGÊNCIA DA SOLDAGEM</p>
+          <h2>Veja os sinais.<br />Saiba onde agir.</h2>
+          <p>Uma visão clara da sua operação, dos sensores à manutenção.</p>
+          <div class="login-visual" aria-hidden="true">
+            <div class="visual-top"><span>Visão da operação</span><i></i></div>
+            <svg viewBox="0 0 360 135" fill="none">
+              <path
+                d="M0 35H360M0 75H360M0 115H360"
+                stroke="currentColor"
+                opacity=".12"
+              />
+              <path
+                d="M8 105L40 100L74 108L108 76L142 83L176 58L210 66L244 38L278 47L312 20L352 27"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M8 105L40 100L74 108L108 76L142 83L176 58L210 66L244 38L278 47L312 20L352 27V135H8Z"
+                fill="currentColor"
+                opacity=".07"
+              />
+            </svg>
+            <div class="visual-bars">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+              ><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="login-features">
+            <span>Sensores</span><span>Saúde</span><span>Manutenção</span>
+          </div>
+        </aside>
+        <div class="login-fields">
+          <p class="eyebrow">SEU PAINEL DE CONTROLE</p>
+          <h1>Acesse o MAVIS</h1>
+          <p class="login-subtitle">Entre para acompanhar sua operação.</p>
+          <div
+            id="login-methods"
+            class="login-methods"
+            role="group"
+            hidden
+            aria-label="Forma de acesso"
+          >
+            <button id="login-with-password" type="button" aria-pressed="true">
+              E-mail e senha
+            </button>
+            <button id="login-with-code" type="button" aria-pressed="false">
+              Código por e-mail
+            </button>
+          </div>
+          <form id="login-form">
+            <label id="email-label" hidden
+              >E-mail<input
+                id="login-email"
+                name="email"
+                type="email"
+                placeholder="seu@email.com"
+                autocomplete="email"
+            /></label>
+            <label id="otp-label" hidden
+              >Código recebido por e-mail<input
+                id="login-code"
+                name="code"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                pattern="[0-9]{6,10}"
+                minlength="6"
+                maxlength="10"
+            /></label>
+            <label id="password-label"
+              >Senha<span class="password-field"
+                ><input
+                  id="login-password"
+                  name="senha"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Digite sua senha"
+                  required /><button
+                  id="toggle-password"
+                  type="button"
+                  aria-label="Mostrar senha"
+                  aria-pressed="false"
+                >
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"
+                    />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg></button></span></label
+            ><button id="login-submit" class="primary">Entrar</button>
+          </form>
+          <p id="login-status" role="status"></p>
+          <p id="login-error" role="alert"></p>
+          <button id="reset-login" type="button" hidden>Voltar</button>
+          <div class="login-security">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              aria-hidden="true"
+            >
+              <rect x="5" y="10" width="14" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
+            >Acesso restrito às contas autorizadas.
+          </div>
+        </div>
+      </section>

@@ -743,42 +743,21 @@ function episodes() {
     "Registros anteriores deste componente. A semelhança com os sinais atuais e o vínculo entre sensor e ativo ainda precisam ser confirmados.",
   );
 }
-let codeRequested = false;
-let loginMode = globalThis.MAVIS_SUPABASE?.otpReady ? "code" : "password";
-function setupSupabaseLogin(mode = loginMode) {
-  if (!globalThis.MAVIS_SUPABASE) return;
-  loginMode =
-    mode === "code" && globalThis.MAVIS_SUPABASE.otpReady ? "code" : "password";
-  const codeMode = loginMode === "code";
-  $("login-methods").hidden = !globalThis.MAVIS_SUPABASE.otpReady;
-  $("login-with-password").setAttribute("aria-pressed", String(!codeMode));
-  $("login-with-code").setAttribute("aria-pressed", String(codeMode));
-  codeRequested = false;
+function setupTokenLogin() {
   $("login-password").type = "password";
-  $("toggle-password").setAttribute("aria-label", "Mostrar senha");
+  $("toggle-password").setAttribute("aria-label", "Mostrar token");
   $("toggle-password").setAttribute("aria-pressed", "false");
-  $("email-label").hidden = false;
-  $("login-email").required = true;
-  $("login-email").readOnly = false;
-  $("password-label").hidden = codeMode;
-  $("login-form").elements.senha.required = !codeMode;
-  $("login-form").elements.senha.value = "";
-  $("otp-label").hidden = true;
-  $("login-code").required = false;
-  $("login-code").value = "";
-  $("reset-login").hidden = true;
+  $("login-form").reset();
   $("login-error").textContent = "";
-  $("login-status").textContent = codeMode
-    ? "Use o e-mail autorizado. Você receberá um código para entrar."
-    : "";
-  $("login-submit").textContent = codeMode
-    ? "Receber código"
-    : "Entrar no painel →";
+  $("login-status").textContent = "";
+  $("login-submit").textContent = "Entrar no painel →";
 }
 function showLogin() {
-  setupSupabaseLogin();
+  setupTokenLogin();
   document.body.classList.add("is-locked");
   $("live-history")?.remove();
+  $("access-panel")?.remove();
+  $("access-identity")?.remove();
   $("workspace").hidden = true;
   $("startup").hidden = true;
   $("login").hidden = false;
@@ -868,6 +847,10 @@ async function start(session) {
   $("logout").hidden = !session.senha_configurada;
   $("base-state").textContent =
     `${state.catalog.demonstracao ? "Demonstração · " : globalThis.MAVIS_STATIC ? "Avaliação · " : ""}Base até ${showDate(state.catalog.fim)}`;
+  if (globalThis.MAVIS_SUPABASE) {
+    const { mountAccessPanel } = await import("./access-panel.js");
+    mountAccessPanel(session.identity);
+  }
   await Promise.allSettled([load(url.get("solda") ?? ""), maintenance()]);
 }
 $("filters").addEventListener("submit", async (e) => {
@@ -918,38 +901,16 @@ $("login-form").addEventListener("submit", async (e) => {
   button.textContent = "Aguarde…";
   try {
     if (globalThis.MAVIS_SUPABASE) {
-      const { requestCode, verifyCode, signInPassword } = await import(
-        "./supabase-api.js"
-      );
-      const email = e.target.elements.email.value.trim();
+      const { signInToken } = await import("./supabase-api.js");
       $("login-error").textContent = "";
-      if (loginMode === "password") {
-        await signInPassword(email, e.target.elements.senha.value);
-        e.target.reset();
-        await start({ senha_configurada: true });
-        return;
-      }
-      if (!codeRequested) {
-        await requestCode(email);
-        codeRequested = true;
-        $("login-email").readOnly = true;
-        $("otp-label").hidden = false;
-        $("login-code").required = true;
-        $("reset-login").hidden = false;
-        $("login-status").textContent =
-          "Código solicitado. Confira seu e-mail e a pasta de spam e digite os números recebidos.";
-        button.textContent = "Entrar";
-        $("login-code").focus();
-      } else {
-        await verifyCode(email, e.target.elements.code.value.trim());
-        e.target.reset();
-        await start({ senha_configurada: true });
-      }
+      const session = await signInToken(e.target.elements.token.value);
+      e.target.reset();
+      await start({ senha_configurada: true, identity: session.identity });
       return;
     }
     await api("sessao", {
       method: "POST",
-      body: JSON.stringify({ senha: e.target.elements.senha.value }),
+      body: JSON.stringify({ senha: e.target.elements.token.value }),
     });
     e.target.reset();
     await start({ senha_configurada: true });
@@ -957,11 +918,17 @@ $("login-form").addEventListener("submit", async (e) => {
     $("login-error").textContent = err.message;
   } finally {
     button.disabled = false;
-    button.textContent = codeRequested ? "Confirmar código" : buttonLabel;
+    button.textContent = buttonLabel;
   }
 });
 $("logout").addEventListener("click", async () => {
-  await api("sessao", { method: "DELETE" });
+  try { await api("sessao", { method: "DELETE" }); }
+  catch (error) {
+    if (error.status !== 401) {
+      message("pages-note", "Não foi possível confirmar a saída. Verifique a conexão e clique em Sair novamente.");
+      return;
+    }
+  }
   state.request?.abort();
   state.mapRequest?.abort();
   showLogin();
@@ -972,17 +939,10 @@ $("toggle-password").addEventListener("click", () => {
   input.type = visible ? "text" : "password";
   $("toggle-password").setAttribute(
     "aria-label",
-    visible ? "Ocultar senha" : "Mostrar senha",
+    visible ? "Ocultar token" : "Mostrar token",
   );
   $("toggle-password").setAttribute("aria-pressed", String(visible));
 });
-$("reset-login").addEventListener("click", () => setupSupabaseLogin());
-$("login-with-password").addEventListener("click", () =>
-  setupSupabaseLogin("password"),
-);
-$("login-with-code").addEventListener("click", () =>
-  setupSupabaseLogin("code"),
-);
 globalThis.addEventListener("mavis-auth-changed", () => {
   state.request?.abort();
   state.mapRequest?.abort();
@@ -992,7 +952,7 @@ globalThis.addEventListener("mavis-auth-changed", () => {
   state.health = null;
   showLogin();
 });
-setupSupabaseLogin();
+setupTokenLogin();
 try {
   const s = await api("sessao");
   if (s.autorizado) await start(s);

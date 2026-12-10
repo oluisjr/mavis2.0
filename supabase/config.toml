@@ -1,0 +1,3 @@
+[functions.mavis-access]
+# A própria função autentica tokens e sessões opacos; não recebe JWT do usuário.
+verify_jwt = false

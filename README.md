@@ -1,6 +1,6 @@
 # MAVIS 2.0 | Monitoramento e Análise de Variáveis Industriais de Soldagem
 
-Monitoramento de soldagem com interface clara, gráficos de linha e barras, estatística por receita e controle do processo. A versão publicada consulta dados reais no Supabase com autenticação e autorização por conta. A versão local em Python/FastAPI consulta Parquet e funciona sem CDN.
+Monitoramento de soldagem com interface clara, gráficos de linha e barras, estatística por receita e controle do processo. A versão publicada consulta dados reais no Supabase com cinco tokens de acesso com rastreabilidade. A versão local em Python/FastAPI consulta Parquet e funciona sem CDN.
 
 ## Executar no Windows
 
@@ -65,20 +65,17 @@ python -m scripts.check_weld_full
 
 ## Aplicação publicada e dados reais
 
-Acesse https://oluisjr.github.io/mavis2.0/. O Pages publica o cliente; curvas,
-resumos e manutenção permanecem no Supabase, protegidos por RLS. A conta precisa
-confirmar seu e-mail e estar habilitada na lista privada de acesso. Não há senha
-ou chave administrativa embutida no site. A chave publicável identifica o projeto
-e não concede leitura anônima.
+Acesse https://oluisjr.github.io/mavis2.0/docs/. A entrada usa somente um token.
+Há cinco credenciais: uma de administração e quatro de consulta. Em **Acessos e
+rastreabilidade**, o administrador identifica o responsável, área, finalidade e
+validade de cada token, consulta o histórico e bloqueia ou substitui credenciais.
+Cada consulta verifica a autorização no servidor; sessões duram até oito horas.
 
-Entre com o e-mail e a senha da sua conta do MAVIS. Esse acesso não envia
-mensagens e não depende do endereço de redirecionamento do Supabase. O login
-administrativo no dashboard do Supabase é separado do acesso ao aplicativo.
-
-A opção de código numérico por e-mail fica habilitada somente depois de salvar
-a URL pública e os modelos com `{{ .Token }}` no projeto. O app não aceita links
-colados no lugar do código. As instruções e os limites do envio gratuito estão
-em [supabase/AUTH.md](supabase/AUTH.md). Nenhum serviço pago foi contratado.
+O Pages publica apenas o cliente. Curvas, resumos, manutenção, hashes das
+credenciais e eventos ficam no Supabase. Tokens não são publicados no código.
+Não há envio de e-mail nem contratação de SMTP. Use uma credencial por pessoa:
+o histórico identifica o token usado. Instruções de implantação e limites estão
+em [supabase/AUTH.md](supabase/AUTH.md). Nenhum plano pago foi ativado.
 
 Materiais, datas, receita e solda consultam a base protegida. O histórico permite
 buscar qualquer solda do recorte e paginar. **Atualizar** limpa o cache de dados.
@@ -98,14 +95,17 @@ python -m scripts.publicar_supabase --url https://SEU-PROJETO.supabase.co --chav
 
 O Pages usa `main / (root)` e encaminha para `docs/`. O publicador remove snapshots
 locais de `docs/data/`. As tabelas e políticas estão em `supabase/schema.sql`.
-A autorização de contas é administrada no banco privado, sem publicar e-mails.
+As permissões e o gateway de tokens estão em `supabase/token-access.sql` e
+`supabase/functions/mavis-access/`. Acesso direto por contas antigas foi
+desativado por `supabase/token-only-reads.sql`.
 
 ## Leitura para operação e saúde pelos sensores
 
 O painel usa frases curtas, cores e ações de verificação. Os gráficos e valores
 estatísticos permanecem disponíveis; intervalos, definições e avaliação do modelo
 ficam em seções expansíveis. O login tem layout próprio, adaptação para celular,
-botão para mostrar a senha e estado de carregamento.
+botão para mostrar o token e estado de carregamento. A referência visual aprovada
+está guardada em `design/` e na tag `login-aprovado-2026-12-10`.
 
 A saúde é um **índice de condição dos sinais**, de 0 a 100, por circuito associado
 a cada sensor. Não é probabilidade de falha, vida útil restante, diagnóstico do

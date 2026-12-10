@@ -1,4 +1,4 @@
-import { createClient } from "./vendor/supabase.js?v=994b0baf9cb3";
+import { createClient } from "./vendor/supabase.js?v=33c7ab4ce51d";
 import {
   buildPanel,
   buildMap,
@@ -6,58 +6,64 @@ import {
   decodeCurve,
   comparable,
   recipeOverview,
-} from "./supabase-analytics.js?v=994b0baf9cb3";
+} from "./supabase-analytics.js?v=33c7ab4ce51d";
 const config = globalThis.MAVIS_SUPABASE;
-const client = createClient(config.url, config.key, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-  },
-});
-const cache = {
-  user: null,
-  catalog: null,
-  recipes: new Map(),
-  curves: new Map(),
-  meta: new Map(),
-};
-client.auth.onAuthStateChange((_event, session) => {
-  const next = session?.user.id ?? null;
-  if (next !== cache.user) {
-    const changed = cache.user !== null;
-    cache.user = next;
-    refreshData();
-    if (changed) globalThis.dispatchEvent(new Event("mavis-auth-changed"));
+const endpoint = `${config.url}/functions/v1/mavis-access`;
+const storageKey = "mavis-token-session-v1";
+let current = null;
+try { current = JSON.parse(globalThis.sessionStorage?.getItem(storageKey) || "null"); } catch { /* armazenamento indisponível */ }
+let generation = 0;
+function remember(value, notify = false) {
+  current = value;
+  generation++;
+  refreshData();
+  try {
+    if (value) globalThis.sessionStorage?.setItem(storageKey, JSON.stringify(value));
+    else globalThis.sessionStorage?.removeItem(storageKey);
+  } catch { /* a sessão continua somente nesta página */ }
+  if (notify) globalThis.dispatchEvent?.(new Event("mavis-auth-changed"));
+}
+async function gateway(path, options = {}) {
+  const revision = generation;
+  const response = await fetch(`${endpoint}/${path}`, {
+    ...options,
+    headers: { apikey: config.key, "Content-Type": "application/json",
+      ...(current ? { "x-mavis-session": current.session } : {}), ...options.headers },
+    cache: "no-store",
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    if (response.status === 401 && path !== "login" && revision === generation) remember(null, true);
+    fail({ message: data.message || "Não foi possível consultar o MAVIS.", status: response.status });
   }
+  if (revision !== generation && path !== "login") throw new DOMException("Sessão alterada.", "AbortError");
+  return data;
+}
+// O SDK é usado somente para montar consultas. Toda leitura passa pela função
+// autenticada; nenhuma chave de servidor nem token de acesso vai ao PostgREST.
+const client = createClient(config.url, config.key, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: { fetch: async (input, options = {}) => {
+    const source = new URL(typeof input === "string" ? input : input.url || String(input));
+    const table = source.pathname.split("/").at(-1);
+    const query = new URLSearchParams(source.search);
+    query.set("table", table);
+    const revision = generation;
+    const response = await fetch(`${endpoint}/data?${query}`, {
+      method: "GET", signal: options.signal, cache: "no-store",
+      headers: { apikey: config.key, "x-mavis-session": current?.session || "" },
+    });
+    if (response.status === 401 && revision === generation) remember(null, true);
+    if (revision !== generation) throw new DOMException("Sessão alterada.", "AbortError");
+    return response;
+  } },
 });
+const cache = { catalog: null, recipes: new Map(), curves: new Map(), meta: new Map() };
 function fail(error) {
   throw Object.assign(
     new Error(error.message ?? "Não foi possível consultar o banco."),
     { status: error.status ?? 400 },
   );
-}
-function authFail(error) {
-  const messages = {
-    invalid_credentials: "E-mail ou senha incorretos.",
-    email_not_confirmed: "Confirme seu e-mail antes de entrar.",
-    otp_expired:
-      "Código inválido ou expirado. Confira o código recebido ou solicite outro.",
-    over_email_send_rate_limit:
-      "Limite de envio de códigos atingido. Entre com sua senha ou tente mais tarde.",
-    over_request_rate_limit:
-      "Muitas tentativas. Aguarde um pouco antes de tentar novamente.",
-    email_address_not_authorized:
-      "O envio de códigos ainda não está liberado para este e-mail. Entre com sua senha.",
-  };
-  fail({
-    ...error,
-    message:
-      messages[error.code] ??
-      (error.status === 429
-        ? messages.over_request_rate_limit
-        : "Não foi possível entrar. Confira seus dados e tente novamente."),
-  });
 }
 async function result(query) {
   const r = await query;
@@ -75,7 +81,7 @@ async function metadata(key) {
   if (!rows.length)
     throw Object.assign(
       new Error(
-        "Esta conta ainda não tem acesso aos dados do MAVIS. Entre com o e-mail autorizado.",
+        "Este token não tem acesso aos dados do MAVIS.",
       ),
       { status: 403 },
     );
@@ -169,48 +175,32 @@ async function forecast(target, validation) {
   );
   return buildForecast(validation, origin, rows);
 }
-export async function requestCode(email) {
-  if (!config.otpReady)
-    throw new Error(
-      "Use e-mail e senha enquanto o acesso por código é configurado.",
-    );
-  const { error } = await client.auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: false, emailRedirectTo: config.siteUrl },
-  });
-  if (error) authFail(error);
+export async function signInToken(token) {
+  const data = await gateway("login", { method: "POST", body: JSON.stringify({ token: token.trim() }) });
+  remember(data);
+  return data;
 }
-export async function verifyCode(email, token) {
-  if (!/^[0-9]{6,10}$/.test(token))
-    throw new Error("Digite somente o código numérico recebido por e-mail.");
-  const { error } = await client.auth.verifyOtp({
-    email,
-    token,
-    type: "email",
-  });
-  if (error) authFail(error);
-}
-export async function signInPassword(email, password) {
-  const { error } = await client.auth.signInWithPassword({ email, password });
-  if (error) authFail(error);
+export function accessIdentity() { return current?.identity ?? null; }
+export async function accessRequest(path, body) {
+  return gateway(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
 }
 export async function supabaseApi(path, options = {}) {
   if (options.signal?.aborted)
     throw new DOMException("Consulta cancelada.", "AbortError");
   if (path === "sessao") {
     if (options.method === "DELETE") {
-      const { error } = await client.auth.signOut();
-      if (error) fail(error);
-      cache.catalog = null;
-      cache.meta.clear();
-      cache.recipes.clear();
-      cache.curves.clear();
+      if (!current) return { autorizado: false };
+      await gateway("logout", { method: "POST", body: "{}" });
+      remember(null);
       return { autorizado: false };
     }
-    const {
-      data: { session },
-    } = await client.auth.getSession();
-    return { autorizado: Boolean(session), senha_configurada: true };
+    if (!current || Date.parse(current.expires_at) <= Date.now()) {
+      remember(null);
+      return { autorizado: false, senha_configurada: true };
+    }
+    const data = await gateway("session");
+    current.identity = data.identity;
+    return { autorizado: true, senha_configurada: true, identity: data.identity };
   }
   if (path === "catalogo") return catalog();
   if (path === "manutencao") return metadata("manutencao");
@@ -255,7 +245,7 @@ export async function supabaseApi(path, options = {}) {
     if (!cat.sensores.some((s) => s.id === sensor))
       throw new Error("Sensor inválido.");
     const rows = await recipeRows(target.recipe_id);
-    const { mapPlan } = await import("./supabase-analytics.js?v=994b0baf9cb3");
+    const { mapPlan } = await import("./supabase-analytics.js?v=33c7ab4ce51d");
     const plan = mapPlan(rows, target, sensor, cat),
       decoded = await curves(plan.needed);
     return buildMap(rows, target, sensor, cat, decoded);
@@ -263,7 +253,7 @@ export async function supabaseApi(path, options = {}) {
   throw new Error("Consulta não disponível no MAVIS.");
 }
 export async function historyRecords(params) {
-  const { weldRecord } = await import("./supabase-analytics.js?v=994b0baf9cb3");
+  const { weldRecord } = await import("./supabase-analytics.js?v=33c7ab4ce51d");
   return filtered(await recipeRows(Number(params.get("receita"))), params)
     .slice()
     .reverse()
