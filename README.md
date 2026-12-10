@@ -100,6 +100,36 @@ O Pages usa `main / (root)` e encaminha para `docs/`. O publicador remove snapsh
 locais de `docs/data/`. As tabelas e políticas estão em `supabase/schema.sql`.
 A autorização de contas é administrada no banco privado, sem publicar e-mails.
 
+## Leitura para operação e saúde pelos sensores
+
+O painel usa frases curtas, cores e ações de verificação. Os gráficos e valores
+estatísticos permanecem disponíveis; intervalos, definições e avaliação do modelo
+ficam em seções expansíveis. O login tem layout próprio, adaptação para celular,
+botão para mostrar a senha e estado de carregamento.
+
+A saúde é um **índice de condição dos sinais**, de 0 a 100, por circuito associado
+a cada sensor. Não é probabilidade de falha, vida útil restante, diagnóstico do
+componente físico ou garantia de operação segura. O cadastro de ativos ainda
+precisa confirmar a associação entre sensores e componentes de manutenção.
+
+O índice usa exclusivamente o perfil da solda selecionada e referências anteriores:
+percentual fora de P05–P95 acima de 15%; duração contínua fora da faixa acima de
+50%; pico acima do limite robusto; mudança da média confirmada pelo IC95%, acima
+de 2%; aumento confirmado da oscilação, acima de 5%. Esses sinais são normalizados;
+o maior desvio reduz a nota de 100 até 0. Variação relevante ainda incerta limita a
+nota a 84. As regras e os cortes são exploratórios e exigem validação operacional.
+
+Faixas: 85–100 verde (dentro do padrão), 65–84 amarelo (acompanhar), 40–64 laranja
+(verificar), 0–39 vermelho (verificar agora). A nota da soldadora segue o pior sinal
+avaliado; cobertura parcial fica explícita. São necessárias 12 referências com
+curva, leituras válidas e medidas de pico. Sem evidência suficiente a nota fica
+ausente e cinza, nunca zero ou verde por preenchimento. A tendência global do
+recorte não entra na nota, para não usar observações posteriores à solda escolhida.
+
+A previsão de oito horas permanece separada e marcada como em teste. Histórico
+de manutenção sem cobertura não produz indicador verde de segurança. Nenhum dos
+índices aciona parada ou correção física automaticamente.
+
 ## Pipeline dos TXT WeldNo
 
 O pipeline lê uma pasta ou ZIP, registra SHA-256 por arquivo, valida o cabeçalho,

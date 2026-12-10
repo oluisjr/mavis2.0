@@ -7,10 +7,15 @@ import {
   showDate,
   showTime,
   tableRow,
-} from "./ui.js?v=59c279e44daf";
-import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=59c279e44daf";
-import { drawComparisons, drawOscillation } from "./comparisons.js?v=59c279e44daf";
-import { drawRecipe } from "./recipe-panel.js?v=59c279e44daf";
+} from "./ui.js?v=994b0baf9cb3";
+import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=994b0baf9cb3";
+import { drawComparisons, drawOscillation } from "./comparisons.js?v=994b0baf9cb3";
+import { drawRecipe } from "./recipe-panel.js?v=994b0baf9cb3";
+import {
+  equipmentHealth,
+  simpleChange,
+  toneForScore,
+} from "./operator-insights.js?v=994b0baf9cb3";
 
 const percent = new Intl.NumberFormat("pt-BR", {
   style: "percent",
@@ -29,20 +34,13 @@ const state = {
   maintenance: null,
   detailsDirty: true,
   can3D: true,
+  health: null,
 };
 const color = {
   CORRENTE: "#17866d",
   PRESSAO_SOLDA: "#ba7843",
   VELOCIDADE: "#477fa1",
   PRESSAO_MARTELADOR: "#8b7aa7",
-};
-const statuses = {
-  elevada: "Tendência de oscilação elevada",
-  pico: "Pico local em atenção",
-  perfil: "Perfil deslocado da referência",
-  atencao: "Acompanhar a oscilação",
-  insuficiente: "Histórico insuficiente para triagem",
-  normal: "Triagem dentro dos critérios",
 };
 const active = () => state.catalog.sensores.find((s) => s.id === state.sensor);
 function message(id, text = "") {
@@ -53,6 +51,12 @@ function append(parent, tag, cls, text) {
   const n = element(tag, cls, text);
   parent.append(n);
   return n;
+}
+function technical(parent, title, text) {
+  const details = append(parent, "details", "technical-details");
+  append(details, "summary", null, title);
+  if (text) append(details, "p", null, text);
+  return details;
 }
 function spark(data) {
   const values = data.filter((p) => p.valor != null);
@@ -113,6 +117,9 @@ function drawSensors() {
           `sensor${s.id === state.sensor ? " active" : ""}`,
         );
       b.type = "button";
+      const condition = state.health.components.find((c) => c.sensor === s.id);
+      b.dataset.tone = condition.tone;
+      b.style.setProperty("--condition", condition.color);
       b.setAttribute("aria-pressed", String(s.id === state.sensor));
       append(b, "div", "name", s.nome);
       const values = append(b, "div", "value");
@@ -123,7 +130,18 @@ function drawSensors() {
       support.textContent = i.comparaveis
         ? `${count(i.fora)} de ${count(i.comparaveis)} pontos fora da faixa`
         : `${count(i.graficos.solda.length)} pontos · referência insuficiente`;
-      append(b, "p", "status", statuses[i.triagem.estado]);
+      const health = append(b, "div", "sensor-health");
+      append(health, "span", null, condition.name);
+      append(
+        health,
+        "b",
+        null,
+        condition.score == null ? "Sem avaliação" : `${condition.score}/100`,
+      );
+      const track = append(b, "div", "health-track");
+      const meter = append(track, "span");
+      meter.style.width = `${condition.score ?? 0}%`;
+      append(b, "p", "status condition-label", condition.label);
       b.addEventListener("click", () => {
         if (state.sensor === s.id) return;
         state.sensor = s.id;
@@ -135,44 +153,62 @@ function drawSensors() {
   );
 }
 function changeText(change, unit, type = "oscilação") {
-  if (!change) return `Histórico insuficiente para comparar a ${type}.`;
-  const interval = change.ic_delta ?? change.ic95;
-  const delta = change.delta;
-  const value =
-    change.percentual == null
-      ? `${fmt(Math.abs(delta))} ${unit}`
-      : pct(Math.abs(change.percentual) / 100);
-  if (delta === 0 && interval?.[0] === 0 && interval?.[1] === 0)
-    return `A ${type} se manteve estável entre o início e o fim.`;
-  if (interval && interval[0] <= 0 && interval[1] >= 0)
-    return `A ${type} variou ${delta < 0 ? "−" : "+"}${value}, com direção inconclusiva.`;
-  if (change.direcao === "estavel" || delta === 0)
-    return `A ${type} se manteve próxima entre o início e o fim.`;
-  return `A ${type} apresentou ${delta > 0 ? "alta" : "queda"} de ${value}.`;
+  return simpleChange(change, unit, type);
 }
 function executiveReading() {
-  const sensors = state.catalog.sensores;
-  const candidates = sensors
-    .map((s) => ({
-      sensor: s,
-      change: state.panel.indicadores[s.id].tendencia_media,
+  const health = state.health;
+  const card = $("equipment-health");
+  card.dataset.tone = health.tone;
+  card.style.setProperty("--condition", health.color);
+  document.querySelector(".line-badge i").style.background = health.color;
+  $("equipment-score").textContent =
+    health.score == null ? "—" : String(health.score);
+  $("equipment-status").textContent = health.label;
+  $("equipment-meter").style.width = `${health.score ?? 0}%`;
+  $("equipment-coverage").textContent =
+    `${health.partial ? "Avaliação parcial · " : "Sinais desta solda · "}${health.available} de ${health.total} sensores avaliados`;
+  const reading = $("executive-reading");
+  reading.dataset.tone = health.tone;
+  reading.style.setProperty("--condition", health.color);
+  const candidates = state.catalog.sensores
+    .map((sensor) => ({
+      sensor,
+      change: state.panel.indicadores[sensor.id].tendencia_media,
     }))
-    .filter((item) => item.change?.percentual != null)
-    .sort(
-      (a, b) => Math.abs(b.change.percentual) - Math.abs(a.change.percentual),
-    );
-  const leading = candidates[0];
-  $("executive-summary").textContent = leading
-    ? `${leading.sensor.nome}: ${changeText(leading.change, leading.sensor.unidade, "média")} ${fmt(leading.change.inicial)} → ${fmt(leading.change.final)} ${leading.sensor.unidade}, comparando ${leading.change.por_grupo} soldas em cada grupo. IC95% da diferença: ${leading.change.ic95.map(fmt).join(" a ")} ${leading.sensor.unidade}. Maior variação percentual observada entre os sensores.`
-    : "O recorte ainda não reúne soldas comparáveis suficientes para afirmar uma mudança nas médias. As leituras medidas estão disponíveis abaixo.";
-  const investigate = sensors.filter((s) =>
-    ["elevada", "pico", "perfil"].includes(
-      state.panel.indicadores[s.id].triagem.estado,
-    ),
-  );
-  $("executive-attention").textContent = investigate.length
-    ? `Prioridade de verificação: ${investigate.map((s) => s.nome.toLocaleLowerCase("pt-BR")).join(", ")}. Confira as evidências dos sensores; a triagem não confirma a causa da falha.`
-    : "Nenhum sinal elevado de triagem pelos critérios atuais. Variações inconclusivas continuam indicadas em cada sensor.";
+    .filter((x) => x.change?.percentual != null)
+    .sort((a, b) => {
+      const confirmed = (x) =>
+        x.change.ic95 && (x.change.ic95[0] > 0 || x.change.ic95[1] < 0) ? 1 : 0;
+      return (
+        confirmed(b) - confirmed(a) ||
+        Math.abs(b.change.percentual) - Math.abs(a.change.percentual)
+      );
+    });
+  const leading = candidates[0],
+    worst = health.worst;
+  if (worst && worst.score < 85) {
+    $("executive-summary").textContent = `${worst.name}: ${worst.reason}`;
+    $("executive-attention").textContent = worst.action;
+  } else if (leading) {
+    $("executive-summary").textContent =
+      `${leading.sensor.nome}: ${simpleChange(leading.change, leading.sensor.unidade)} Comparação das últimas ${leading.change.por_grupo} soldas com o grupo inicial.`;
+    $("executive-attention").textContent =
+      health.score == null
+        ? "Ainda faltam referências para avaliar toda a máquina."
+        : "Sem desvio forte nos sinais desta solda. Continue acompanhando as próximas.";
+  } else {
+    $("executive-summary").textContent =
+      health.score == null
+        ? "Ainda estamos reunindo soldas para avaliar a máquina."
+        : "Os sinais desta solda estão próximos do padrão habitual.";
+    $("executive-attention").textContent =
+      health.score == null
+        ? "As leituras medidas continuam disponíveis abaixo."
+        : "Continue acompanhando as próximas soldas.";
+  }
+  $("executive-evidence").textContent = leading
+    ? `${leading.sensor.nome}: ${fmt(leading.change.inicial)} → ${fmt(leading.change.final)} ${leading.sensor.unidade}. IC95% da diferença: ${leading.change.ic95.map(fmt).join(" a ")} ${leading.sensor.unidade}; ${leading.change.por_grupo} soldas em cada grupo.`
+    : "A comparação das médias ainda não tem histórico suficiente.";
 }
 function stats() {
   const s = active(),
@@ -180,66 +216,61 @@ function stats() {
   $("statistics-scope").textContent = `${s.nome} · ${s.unidade}`;
   $("stats").replaceChildren();
   const global = append($("stats"), "article", "glass stat");
-  append(global, "span", "eyebrow", "OSCILAÇÃO GLOBAL");
-  append(global, "h3", null, changeText(i.global, s.unidade));
-  if (i.global) {
-    append(
+  append(global, "span", "eyebrow", "NO PERÍODO SELECIONADO");
+  append(global, "h3", null, simpleChange(i.global, s.unidade, "oscilação"));
+  if (i.global)
+    technical(
       global,
-      "p",
-      null,
-      `${fmt(i.global.inicial)} → ${fmt(i.global.final)} ${s.unidade}. Comparação dos primeiros e últimos ${i.global.intervalos} dias válidos do recorte.`,
+      "Ver números da comparação",
+      `${fmt(i.global.inicial)} → ${fmt(i.global.final)} ${s.unidade}. Primeiros e últimos ${i.global.intervalos} dias válidos. P90 diário da oscilação local P99. IC95% da diferença: ${i.global.ic_delta ? i.global.ic_delta.map(fmt).join(" a ") : "indisponível"} ${s.unidade}.`,
     );
-    append(
-      global,
-      "div",
-      "meta",
-      `P90 diário da oscilação local P99 · ${i.global.ic_delta ? `IC 95% do delta ${i.global.ic_delta.map(fmt).join(" a ")} ${s.unidade}` : "IC indisponível"}`,
+  const recent = append($("stats"), "article", "glass stat"),
+    c = i.por_solda;
+  append(recent, "span", "eyebrow", "ENTRE SOLDAS PARECIDAS");
+  append(recent, "h3", null, simpleChange(c, s.unidade, "oscilação"));
+  if (c) {
+    const rate =
+      c.por_solda == null
+        ? `${fmt(c.delta_por_solda)} ${s.unidade}`
+        : `${c.por_solda > 0 ? "+" : ""}${pct(c.por_solda / 100)}`;
+    append(recent, "p", null, `Variação média de ${rate} por solda.`);
+    technical(
+      recent,
+      "Ver números da comparação",
+      `Até 30 soldas anteriores e a selecionada, com mesma receita, materiais e MeasP. IC95% da diferença: ${c.ic_delta?.map(fmt).join(" a ") ?? "indisponível"} ${s.unidade}.`,
     );
   }
-  const recent = append($("stats"), "article", "glass stat");
-  append(recent, "span", "eyebrow", "OSCILAÇÃO ENTRE SOLDAS");
-  const c = i.por_solda;
-  append(
-    recent,
-    "h3",
-    null,
-    c
-      ? c.por_solda == null
-        ? `${fmt(c.delta_por_solda)} ${s.unidade} por solda`
-        : `${c.por_solda > 0 ? "+" : ""}${pct(c.por_solda / 100)} por solda`
-      : "Histórico comparável insuficiente",
-  );
-  append(recent, "p", null, changeText(c, s.unidade));
-  append(
-    recent,
-    "div",
-    "meta",
-    `Até 30 curvas anteriores + selecionada · Mesma receita, materiais e MeasP. ${c ? `IC 95% do delta ${c.ic_delta?.map(fmt).join(" a ") ?? "indisponível"} ${s.unidade}` : ""}`,
-  );
   const distribution = append($("stats"), "article", "glass stat");
-  append(distribution, "span", "eyebrow", "DISTRIBUIÇÃO NA SOLDA");
+  append(distribution, "span", "eyebrow", "DENTRO DESTA SOLDA");
   append(
     distribution,
     "h3",
     null,
-    `${state.panel.selecionada.pontos} pontos do ciclo`,
+    `Valor central: ${fmt(i.estatisticas.mediana)} ${s.unidade}`,
   );
-  const dl = append(distribution, "dl");
+  append(
+    distribution,
+    "p",
+    null,
+    `${count(state.panel.selecionada.pontos)} leituras · variação típica de ${fmt(i.estatisticas.desvio_padrao)} ${s.unidade}.`,
+  );
+  const details = technical(distribution, "Ver distribuição completa");
+  const dl = append(details, "dl");
   for (const [label, key] of [
     ["Mediana", "mediana"],
     ["Desvio padrão", "desvio_padrao"],
     ["P05", "p05"],
     ["P95", "p95"],
   ]) {
-    const v = append(dl, "div");
-    append(v, "dt", null, label);
-    append(v, "dd", null, fmt(i.estatisticas[key]));
+    const item = append(dl, "div");
+    append(item, "dt", null, label);
+    append(item, "dd", null, fmt(i.estatisticas[key]));
   }
   append(
-    distribution,
-    "div",
-    "meta",
-    `Valores em ${s.unidade} · Pico local ${fmt(i.triagem.pico)} ${s.unidade} · Referência do pico ${fmt(i.triagem.limite_pico)} ${s.unidade}`,
+    details,
+    "p",
+    null,
+    `Pico local: ${fmt(i.triagem.pico)} ${s.unidade}. Referência do pico: ${fmt(i.triagem.limite_pico)} ${s.unidade}.`,
   );
 }
 async function renderSensor() {
@@ -247,47 +278,43 @@ async function renderSensor() {
     i = state.panel.indicadores[s.id],
     selected = state.panel.selecionada;
   $("active-sensor").textContent = `${s.nome} (${s.unidade})`;
-  $("finding-title").textContent = i.comparaveis
-    ? `${count(i.comparaveis - i.fora)} de ${count(i.comparaveis)} pontos na faixa histórica`
-    : "Comparação histórica em formação";
-  const outside = i.graficos.solda.filter(
-    (v) =>
-      v.valor != null && v.p05 != null && (v.valor < v.p05 || v.valor > v.p95),
-  );
-  $("finding").textContent = !i.comparaveis
-    ? "A faixa P05–P95 requer ao menos 12 curvas anteriores comparáveis por posição."
-    : outside.length
-      ? `${outside.length === 1 ? "Um ponto ficou" : `${count(outside.length)} pontos ficaram`} fora da faixa P05–P95. ${outside.length === 1 ? "No" : "O primeiro foi no"} ponto ${outside[0].ponto}, foram registrados ${fmt(outside[0].valor)} ${s.unidade}, frente à faixa de ${fmt(outside[0].p05)} a ${fmt(outside[0].p95)} ${s.unidade}.`
-      : `Todos os pontos comparados ficaram na faixa P05–P95, formada com ${i.referencias} soldas anteriores.`;
+  const health = state.health.components.find((c) => c.sensor === s.id);
+  const box = $("finding-title").closest("article");
+  box.dataset.tone = health.tone;
+  box.style.setProperty("--condition", health.color);
+  $("finding-title").textContent = health.label;
+  $("finding").textContent = i.comparaveis
+    ? `${count(i.fora)} de ${count(i.comparaveis)} leituras saíram do padrão habitual. ${health.action}`
+    : "Ainda faltam soldas parecidas para formar uma referência.";
   $("profile-title").textContent =
-    `Perfil de ${s.nome.toLocaleLowerCase("pt-BR")} (${s.unidade})`;
+    `Leitura de ${s.nome.toLocaleLowerCase("pt-BR")} (${s.unidade})`;
   $("full-weld").href = globalThis.MAVIS_SUPABASE
     ? "#profile"
     : globalThis.MAVIS_STATIC
       ? `?receita=${selected.receita}&solda=${selected.id}#profile`
       : `/soldas/${selected.id}`;
   const mean = i.tendencia_media;
-  $("mean-reading").replaceChildren();
-  append($("mean-reading"), "b", null, "Média entre soldas comparáveis. ");
-  $("mean-reading").append(
-    mean
-      ? `${changeText(mean, s.unidade, "média")} ${fmt(mean.inicial)} → ${fmt(mean.final)} ${s.unidade}, usando as primeiras e últimas ${mean.por_grupo} médias da sequência de ${mean.soldas} soldas. IC 95% do delta de ${mean.ic95.map(fmt).join(" a ")} ${s.unidade}.`
-      : "Amostra insuficiente para comparar as médias da sequência.",
-  );
+  $("mean-reading").textContent = simpleChange(mean, s.unidade);
   stats();
   $("sequence-scope").textContent =
-    `${s.nome} (${s.unidade}) · ${i.medias_comparaveis.length} soldas anteriores comparáveis, incluindo a selecionada`;
-  $("sequence-note").textContent = mean
-    ? `${changeText(mean, s.unidade, "média")} Áreas sombreadas destacam os ${mean.por_grupo} registros de cada grupo comparado.`
-    : "A linha permite acompanhar a média de cada solda. A comparação estatística requer ao menos 13 soldas elegíveis.";
-  $("daily-scope").textContent =
-    `${s.nome} · ${s.unidade} · Recorte do histórico`;
+    `${s.nome} · ${i.medias_comparaveis.length} soldas parecidas · ${s.unidade}`;
+  $("sequence-note").replaceChildren();
+  $("sequence-note").append(
+    document.createTextNode(simpleChange(mean, s.unidade)),
+  );
+  if (mean)
+    technical(
+      $("sequence-note"),
+      "Ver comparação completa",
+      `${fmt(mean.inicial)} → ${fmt(mean.final)} ${s.unidade}; ${mean.por_grupo} soldas por grupo. IC95% da diferença: ${mean.ic95.map(fmt).join(" a ")} ${s.unidade}. Grupos sombreados no gráfico.`,
+    );
+  $("daily-scope").textContent = `${s.nome} · ${s.unidade}`;
   $("comparison-scope").textContent = mean
-    ? `${mean.por_grupo} soldas no grupo inicial e ${mean.por_grupo} no final`
-    : "Histórico comparável insuficiente para comparar grupos.";
+    ? `${mean.por_grupo} soldas antes e ${mean.por_grupo} agora`
+    : "Ainda faltam soldas para comparar.";
   $("comparison-note").textContent = mean
-    ? `${fmt(mean.inicial)} → ${fmt(mean.final)} ${s.unidade}. IC 95% do delta ${mean.ic95.map(fmt).join(" a ")} ${s.unidade}.`
-    : "As barras ficam disponíveis quando houver ao menos 13 soldas comparáveis.";
+    ? `${fmt(mean.inicial)} → ${fmt(mean.final)} ${s.unidade}.`
+    : "";
   await Promise.allSettled([
     drawComparisons(
       state.panel,
@@ -371,38 +398,51 @@ function forecast() {
     v = state.panel.validacao,
     box = $("prediction-body");
   box.replaceChildren();
-  if (!f)
-    append(
-      box,
-      "p",
-      "method",
-      "Selecione uma solda com curva para avaliar o cenário.",
-    );
-  else if (f.estado !== "experimental") {
-    append(box, "p", "method", f.mensagem);
-  } else {
-    const p = append(box, "div", "prob");
-    append(p, "strong", null, pct(f.probabilidade));
-    append(p, "span", null, "estimativa no horizonte de 8 h");
+  const card = box.closest("article");
+  card.dataset.tone =
+    !f || f.estado !== "experimental" || f.fora_cobertura
+      ? "unknown"
+      : f.aviso
+        ? "warning"
+        : "watch";
+  card.style.setProperty(
+    "--condition",
+    toneForScore(card.dataset.tone === "warning" ? 50 : null).color,
+  );
+  if (!f || f.estado !== "experimental") {
     append(
       box,
       "p",
       null,
-      `${f.aviso ? "Aviso emitido" : "Limiar de aviso não excedido"} pelo escore de curvas (${fmt(f.escore)} frente a ${fmt(f.limiar)}). ${f.soldas} soldas elegíveis formam a janela recente.`,
+      "Ainda não há histórico suficiente para estimar uma parada nesta solda.",
     );
-    append(box, "p", "dates", `${showTime(f.origem)} → ${showTime(f.fim)}`);
+    if (f?.mensagem) technical(box, "Ver situação do histórico", f.mensagem);
+  } else {
+    const p = append(box, "div", "prob");
+    append(p, "strong", null, pct(f.probabilidade));
+    append(p, "span", null, "estimativa histórica para 8 horas");
     append(
       box,
       "p",
-      "method",
-      `Na calibração, o mesmo estado reuniu ${f.amostra.casos} janelas com parada entre ${f.amostra.total} janelas. Estimativa suavizada por (casos + 0,5)/(total + 1). IC 95% da frequência observada ${f.amostra.ic95.map(pct).join(" a ")}.`,
+      null,
+      f.fora_cobertura
+        ? "O histórico de paradas precisa ser atualizado para avaliar esta solda."
+        : f.aviso
+          ? "Os sinais pedem atenção. Confira os componentes indicados acima."
+          : "O aviso da previsão não foi acionado. Continue acompanhando os sensores.",
+    );
+    append(box, "p", "dates", `${showTime(f.origem)} → ${showTime(f.fim)}`);
+    const details = technical(
+      box,
+      "Ver os dados da previsão",
+      `Base: ${f.soldas} soldas nas oito horas anteriores. Escore ${fmt(f.escore)}, limite de aviso ${fmt(f.limiar)}. Na calibração, houve parada em ${f.amostra.casos} de ${f.amostra.total} períodos parecidos. IC95% da frequência: ${f.amostra.ic95.map(pct).join(" a ")}. Estimativa suavizada: (casos + 0,5)/(total + 1).`,
     );
     if (f.fora_cobertura)
       append(
-        box,
+        details,
         "p",
-        "warn",
-        `Os apontamentos de parada disponíveis vão até ${showDate(f.cobertura_paradas)}. A origem selecionada é posterior a essa cobertura.`,
+        null,
+        `Registros de paradas disponíveis até ${showDate(f.cobertura_paradas)}; a solda selecionada é posterior a essa data.`,
       );
   }
   const dest = $("validation-body");
@@ -411,8 +451,8 @@ function forecast() {
     append(
       dest,
       "p",
-      "method",
-      "Histórico insuficiente para testar a regra em um período posterior à calibração.",
+      null,
+      "Ainda faltam registros para conferir se os avisos antecipam paradas.",
     );
     return;
   }
@@ -420,41 +460,49 @@ function forecast() {
   append(
     dest,
     "p",
+    "validation-headline",
+    `${model.antecipadas.casos} de ${model.antecipadas.total} períodos com parada tiveram aviso antecipado.`,
+  );
+  append(
+    dest,
+    "p",
     "method",
-    `${model.antecipadas.casos} de ${model.antecipadas.total} janelas com parada receberam aviso útil, com ao menos 30 minutos de antecedência. ${v.teste} janelas ficaram reservadas ao teste.`,
+    model.antecipadas.casos < model.antecipadas.total
+      ? "A previsão ainda precisa melhorar. Use os sinais dos sensores para orientar a verificação."
+      : "Resultado observado no teste. Continue conferindo os avisos com a manutenção.",
   );
   const row = append(dest, "div", "rate-row");
   for (const [title, rate] of [
-    ["Com aviso", model.com_aviso],
-    ["Sem aviso", model.sem_aviso],
+    ["Paradas após um aviso", model.com_aviso],
+    ["Paradas sem aviso", model.sem_aviso],
   ]) {
     const b = append(row, "div", "rate");
     append(b, "span", null, title);
     append(b, "strong", null, pct(rate.valor));
-    append(
-      b,
-      "small",
-      null,
-      `${rate.casos}/${rate.total} janelas · IC 95% ${rate.ic95.map(pct).join(" a ")}`,
-    );
+    append(b, "small", null, `${rate.casos} de ${rate.total} períodos`);
   }
-  const table = append(dest, "table");
+  const details = technical(
+    dest,
+    "Ver avaliação completa",
+    `Aviso antecipado: ao menos 30 minutos antes. ${v.teste} períodos reservados para teste. IC95% com aviso: ${model.com_aviso.ic95.map(pct).join(" a ")}; sem aviso: ${model.sem_aviso.ic95.map(pct).join(" a ")}.`,
+  );
+  const table = append(details, "table"),
+    body = append(table, "tbody");
   table.setAttribute("aria-label", "Desempenho da regra por curvas");
-  const body = append(table, "tbody");
   body.append(
     tableRow("AUC-ROC", fmt(model.auc_roc), "Brier", fmt(model.brier)),
     tableRow(
-      "Avisos sem parada / 100 janelas",
+      "Avisos sem parada / 100 períodos",
       fmt(model.avisos_sem_registro_por_100),
       "Início do teste",
       showDate(v.inicio_teste),
     ),
   );
   append(
-    dest,
+    details,
     "p",
-    "method",
-    "Associação por horário com a linha LZG1. O vínculo com o ativo e a avaliação em novos períodos fazem parte da validação operacional.",
+    null,
+    "Associação por horário com a linha LZG1. O vínculo com o ativo e novos períodos ainda precisam de validação operacional. A estimativa não determina o tempo até uma falha.",
   );
 }
 async function load(weld = "") {
@@ -491,6 +539,7 @@ async function load(weld = "") {
     $("weld").value = String(data.selecionada.id);
     $("scope").textContent =
       `Solda #${data.selecionada.id} · ${showTime(data.selecionada.datahora)} · ${count(data.soldas)} soldas no recorte`;
+    state.health = equipmentHealth(data, state.catalog.sensores);
     drawSensors();
     executiveReading();
     forecast();
@@ -512,7 +561,7 @@ async function load(weld = "") {
 }
 async function liveHistory() {
   if (!globalThis.MAVIS_SUPABASE) return;
-  const { historyRecords } = await import("./supabase-api.js?v=59c279e44daf");
+  const { historyRecords } = await import("./supabase-api.js?v=994b0baf9cb3");
   const rows = await historyRecords(query());
   let details = $("live-history");
   if (!details) {
@@ -603,12 +652,16 @@ async function detailed() {
       b,
       "p",
       null,
-      `${changeText(i.global, s.unidade)} ${i.por_solda?.por_solda == null ? "Taxa percentual por solda indisponível ou abaixo da resolução." : `Taxa média de ${pct(i.por_solda.por_solda / 100)} por solda.`} ${statuses[i.triagem.estado]}.`,
+      `${changeText(i.global, s.unidade)} ${i.por_solda?.por_solda == null ? "Ainda não foi possível calcular a variação por solda." : `Taxa média de ${pct(i.por_solda.por_solda / 100)} por solda.`} ${state.health.components.find((c) => c.sensor === s.id).label}.`,
     );
     plot.on("plotly_click", (e) => {
       const p = e.points[0];
-      if (p?.data.meta === "pico" && p.customdata && !globalThis.MAVIS_STATIC)
-        location.href = `/soldas/${p.customdata}`;
+      if (p?.data.meta === "pico" && p.customdata && !globalThis.MAVIS_STATIC) {
+        if (globalThis.MAVIS_SUPABASE) {
+          load(String(p.customdata));
+          $("principal").scrollIntoView({ block: "start" });
+        } else location.href = `/soldas/${p.customdata}`;
+      }
     });
   }
 }
@@ -655,7 +708,7 @@ function episodes() {
     box,
     "p",
     "method",
-    `${g.episodios} episódios registrados neste componente. Últimos apontamentos disponíveis:`,
+    `${g.episodios} paradas registradas · últimas ocorrências`,
   );
   for (const e of g.ultimos) {
     const b = append(box, "div", "episode");
@@ -675,33 +728,35 @@ function episodes() {
       box,
       "p",
       "next",
-      "As duas últimas paradas deste componente citaram o chiller do retificador. Se o sintoma reaparecer, vale conferir seus alarmes e o histórico de refrigeração com a manutenção.",
+      "As duas últimas paradas citaram o chiller do retificador. Se o problema voltar, confira os alarmes do chiller com a manutenção.",
     );
   else
     append(
       box,
       "p",
       "next",
-      "Vale consultar os últimos apontamentos deste componente e confirmar o sintoma com a manutenção antes de definir a correção.",
+      "Confira estes registros com a manutenção antes de decidir a correção.",
     );
-  append(
+  technical(
     box,
-    "p",
-    "method",
-    "Recorrência por componente, apurada no histórico. A semelhança entre condições dos sensores e esses episódios ainda requer vínculo de ativo confirmado.",
+    "Ver origem desta orientação",
+    "Registros anteriores deste componente. A semelhança com os sinais atuais e o vínculo entre sensor e ativo ainda precisam ser confirmados.",
   );
 }
 let codeRequested = false;
 let loginMode = globalThis.MAVIS_SUPABASE?.otpReady ? "code" : "password";
 function setupSupabaseLogin(mode = loginMode) {
   if (!globalThis.MAVIS_SUPABASE) return;
-  loginMode = mode;
-  const codeMode =
-    mode === "code" && Boolean(globalThis.MAVIS_SUPABASE.otpReady);
+  loginMode =
+    mode === "code" && globalThis.MAVIS_SUPABASE.otpReady ? "code" : "password";
+  const codeMode = loginMode === "code";
   $("login-methods").hidden = !globalThis.MAVIS_SUPABASE.otpReady;
   $("login-with-password").setAttribute("aria-pressed", String(!codeMode));
   $("login-with-code").setAttribute("aria-pressed", String(codeMode));
   codeRequested = false;
+  $("login-password").type = "password";
+  $("toggle-password").setAttribute("aria-label", "Mostrar senha");
+  $("toggle-password").setAttribute("aria-pressed", "false");
   $("email-label").hidden = false;
   $("login-email").required = true;
   $("login-email").readOnly = false;
@@ -715,13 +770,14 @@ function setupSupabaseLogin(mode = loginMode) {
   $("login-error").textContent = "";
   $("login-status").textContent = codeMode
     ? "Use o e-mail autorizado. Você receberá um código para entrar."
-    : "Use o e-mail e a senha da sua conta do MAVIS.";
-  $("login-form").querySelector("button").textContent = codeMode
+    : "";
+  $("login-submit").textContent = codeMode
     ? "Receber código"
-    : "Entrar";
+    : "Entrar no painel →";
 }
 function showLogin() {
   setupSupabaseLogin();
+  document.body.classList.add("is-locked");
   $("live-history")?.remove();
   $("workspace").hidden = true;
   $("startup").hidden = true;
@@ -806,6 +862,7 @@ async function start(session) {
       "Desempenho na base simulada";
   }
   $("startup").hidden = true;
+  document.body.classList.remove("is-locked");
   $("workspace").hidden = false;
   $("login").hidden = true;
   $("logout").hidden = !session.senha_configurada;
@@ -816,7 +873,7 @@ async function start(session) {
 $("filters").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (globalThis.MAVIS_SUPABASE) {
-    const { refreshData } = await import("./supabase-api.js?v=59c279e44daf");
+    const { refreshData } = await import("./supabase-api.js?v=994b0baf9cb3");
     refreshData();
   }
   load();
@@ -855,12 +912,14 @@ $("trend-period").addEventListener("change", () => {
 });
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const button = e.target.querySelector("button");
+  const button = $("login-submit");
   button.disabled = true;
+  const buttonLabel = button.textContent;
+  button.textContent = "Aguarde…";
   try {
     if (globalThis.MAVIS_SUPABASE) {
       const { requestCode, verifyCode, signInPassword } = await import(
-        "./supabase-api.js?v=59c279e44daf"
+        "./supabase-api.js?v=994b0baf9cb3"
       );
       const email = e.target.elements.email.value.trim();
       $("login-error").textContent = "";
@@ -898,6 +957,7 @@ $("login-form").addEventListener("submit", async (e) => {
     $("login-error").textContent = err.message;
   } finally {
     button.disabled = false;
+    button.textContent = codeRequested ? "Confirmar código" : buttonLabel;
   }
 });
 $("logout").addEventListener("click", async () => {
@@ -905,6 +965,16 @@ $("logout").addEventListener("click", async () => {
   state.request?.abort();
   state.mapRequest?.abort();
   showLogin();
+});
+$("toggle-password").addEventListener("click", () => {
+  const input = $("login-password"),
+    visible = input.type === "password";
+  input.type = visible ? "text" : "password";
+  $("toggle-password").setAttribute(
+    "aria-label",
+    visible ? "Ocultar senha" : "Mostrar senha",
+  );
+  $("toggle-password").setAttribute("aria-pressed", String(visible));
 });
 $("reset-login").addEventListener("click", () => setupSupabaseLogin());
 $("login-with-password").addEventListener("click", () =>
@@ -919,6 +989,7 @@ globalThis.addEventListener("mavis-auth-changed", () => {
   state.panel = null;
   state.map = null;
   state.maintenance = null;
+  state.health = null;
   showLogin();
 });
 setupSupabaseLogin();

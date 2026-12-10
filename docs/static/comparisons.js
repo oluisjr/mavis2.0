@@ -1,3 +1,4 @@
+import { componentHealth } from "./operator-insights.js?v=994b0baf9cb3";
 const config = { responsive: true, displaylogo: false, displayModeBar: false };
 const number = (value) =>
   new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(value);
@@ -22,6 +23,7 @@ function layout(unit, extra = {}) {
 }
 export async function drawComparisons(panel, sensor, sensors, period) {
   const item = panel.indicadores[sensor.id];
+  const condition = componentHealth(item, sensor);
   const values = item.medias_comparaveis;
   const ids = item.soldas_comparaveis ?? values.map((_, index) => index + 1);
   const x = values.map((_, index) => index + 1);
@@ -29,7 +31,7 @@ export async function drawComparisons(panel, sensor, sensors, period) {
   const sequenceLayout = layout(sensor.unidade, {
     uirevision: `${panel.selecionada.id}-${sensor.id}`,
     xaxis: {
-      title: { text: "Sequência de soldas comparáveis", font: { size: 11 } },
+      title: { text: "Sequência de soldas parecidas", font: { size: 11 } },
       dtick: Math.max(1, Math.floor(values.length / 6)),
       gridcolor: "#e0e9eb",
     },
@@ -94,8 +96,8 @@ export async function drawComparisons(panel, sensor, sensors, period) {
       x,
       y: values,
       customdata: ids,
-      line: { color: "#2c8c78", width: 2.2 },
-      marker: { size: 5, color: "#2c8c78" },
+      line: { color: condition.color, width: 2.2 },
+      marker: { size: 5, color: condition.color },
       hovertemplate: `Solda #%{customdata}<br>Média %{y:.3f} ${sensor.unidade}<extra></extra>`,
     },
   ];
@@ -112,7 +114,7 @@ export async function drawComparisons(panel, sensor, sensors, period) {
           text: [mean.inicial, mean.final].map((v) => number(v)),
           textposition: "outside",
           cliponaxis: false,
-          marker: { color: ["#90b2c2", "#4a9e86"] },
+          marker: { color: ["#90b2c2", condition.color] },
           width: 0.5,
           hovertemplate: `%{x}<br>Média %{y:.3f} ${sensor.unidade}<extra></extra>`,
         },
@@ -152,8 +154,8 @@ export async function drawComparisons(panel, sensor, sensors, period) {
           x: ratios,
           customdata: outliers.map((i) => [i.fora, i.comparaveis]),
           marker: {
-            color: sensors.map((s) =>
-              s.id === sensor.id ? "#3b9d84" : "#9db7c3",
+            color: sensors.map(
+              (s) => componentHealth(panel.indicadores[s.id], s).color,
             ),
           },
           text: ratios.map((v) =>
@@ -168,7 +170,7 @@ export async function drawComparisons(panel, sensor, sensors, period) {
       layout("", {
         margin: { l: 15, r: 60, t: 20, b: 32 },
         xaxis: {
-          title: { text: "Pontos fora da faixa (%)", font: { size: 10 } },
+          title: { text: "Leituras fora do padrão (%)", font: { size: 10 } },
           range: [
             0,
             Math.min(120, Math.max(...ratios.map((v) => v ?? 0), 5) * 1.4),
@@ -193,10 +195,10 @@ export function drawOscillation(item, sensor, period) {
         x: series.map((p) => p.inicio),
         y: series.map((p) => p.p90),
         connectgaps: false,
-        name: "Oscilação P90",
+        name: "Variação típica",
         line: { color: "#458f9a", width: 1.7 },
         marker: { size: 3 },
-        hovertemplate: `%{x}<br>P90 %{y:.3f} ${sensor.unidade}<extra></extra>`,
+        hovertemplate: `%{x}<br>Variação típica %{y:.3f} ${sensor.unidade}<extra></extra>`,
       },
       {
         type: "scatter",

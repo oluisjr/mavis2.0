@@ -1,4 +1,5 @@
 :root {
+  --condition: #21836c;
   font:
     14px/1.5 Inter,
     "Segoe UI",
@@ -1141,5 +1142,524 @@ main {
   }
   .recipe-stats {
     font-size: 10px;
+  }
+}
+
+/* Acesso com identidade própria, sem informações de implementação. */
+.is-locked .masthead nav,
+.is-locked #base-state {
+  display: none;
+}
+.is-locked main {
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - 56px);
+  padding: 28px;
+}
+.login {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  max-width: 950px;
+  width: 100%;
+  margin: 24px auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  box-shadow:
+    0 30px 90px #254b5312,
+    inset 0 1px 0 #fff;
+}
+.login-intro {
+  padding: 44px 40px;
+  background: linear-gradient(145deg, #d1ebe69c, #edf6f23d);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-right: 1px solid #fff;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  margin-bottom: 38px;
+}
+.login-brand img {
+  width: 32px;
+  height: 32px;
+}
+.login-intro h2 {
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -1px;
+  color: #204c49;
+  margin: 5px 0 12px;
+}
+.login-intro p:not(.eyebrow) {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #597976;
+  margin: 0;
+  max-width: 300px;
+}
+.login .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  margin: 0 0 8px;
+}
+.login-visual {
+  margin: 28px 0 18px;
+  padding: 16px;
+  border: 1px solid #ffffffc9;
+  border-radius: 14px;
+  background: #ffffff70;
+  color: #479c89;
+}
+.visual-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #62827b;
+  margin-bottom: 10px;
+}
+.visual-top i {
+  height: 6px;
+  width: 6px;
+  background: #62a591;
+  border-radius: 50%;
+}
+.login-visual svg {
+  display: block;
+  width: 100%;
+  height: 100px;
+}
+.visual-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+  height: 30px;
+  margin-top: 10px;
+}
+.visual-bars i {
+  flex: 1;
+  background: #92bdaf80;
+  border-radius: 3px;
+  height: 50%;
+}
+.visual-bars i:nth-child(3n + 1) {
+  height: 72%;
+}
+.visual-bars i:nth-child(4n) {
+  height: 90%;
+}
+.visual-bars i:nth-child(5n) {
+  height: 35%;
+}
+.login-features {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.login-features span {
+  font-size: 10px;
+  padding: 5px 10px;
+  border: 1px solid #b9d5cc8c;
+  border-radius: 99px;
+  color: #52796c;
+  background: #fff5;
+}
+.login-fields {
+  padding: 58px 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.login-fields h1 {
+  font-size: 27px;
+  letter-spacing: -0.8px;
+  line-height: 1.2;
+}
+.login p.login-subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 10px 0 26px;
+}
+.login label {
+  font-size: 12px;
+  font-weight: 500;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.login input {
+  font-size: 13px;
+  min-height: 46px;
+  width: 100%;
+  background: #ffffffa8;
+  border-color: #cddedc;
+  border-radius: 10px;
+  padding: 11px 13px;
+}
+.login input::placeholder {
+  color: #96a8ad;
+  font-weight: 400;
+}
+.password-field {
+  position: relative;
+  display: block;
+}
+.password-field input {
+  padding-right: 47px;
+}
+.login .password-field button {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  width: 37px;
+  min-height: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #809993;
+}
+.login #login-submit {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 3px 0 0;
+}
+.login-security {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  color: #84958e;
+  font-size: 10px;
+  margin-top: 27px;
+}
+.login #login-status:empty,
+.login #login-error:empty {
+  display: none;
+}
+.login #login-status {
+  margin: 12px 0 0;
+  font-size: 11px;
+}
+.login #login-error {
+  margin: 12px 0 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #fff0ed;
+  font-size: 12px;
+}
+
+/* Saúde legível por texto e cor; cinza representa ausência de evidência. */
+[data-tone="good"] {
+  --condition: #21836c;
+}
+[data-tone="watch"] {
+  --condition: #a77a20;
+}
+[data-tone="warning"] {
+  --condition: #c16c29;
+}
+[data-tone="critical"] {
+  --condition: #c34141;
+}
+[data-tone="unknown"] {
+  --condition: #7a8b96;
+}
+.health-overview {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.equipment-health {
+  padding: 14px 16px;
+  border-top: 3px solid var(--condition);
+  background: linear-gradient(
+    125deg,
+    #fffffff2,
+    color-mix(in srgb, var(--condition) 6%, #fff)
+  );
+}
+.health-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 9px;
+}
+.health-heading h2 {
+  font-size: 12px;
+  font-weight: 600;
+}
+.condition-label {
+  color: var(--condition);
+  font-size: 10px;
+  font-weight: 600;
+}
+.condition-label:before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--condition);
+  vertical-align: middle;
+}
+.equipment-score {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 4px 0;
+}
+.equipment-score strong {
+  font-size: 35px;
+  line-height: 1.15;
+  letter-spacing: -1.4px;
+  font-weight: 550;
+  color: var(--condition);
+}
+.equipment-score > span {
+  font-size: 12px;
+  color: #83938f;
+}
+.health-track {
+  height: 4px;
+  background: #dce5e380;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.health-track > span {
+  display: block;
+  height: 100%;
+  background: var(--condition);
+  border-radius: 8px;
+  transition: width 0.3s ease;
+}
+#equipment-coverage {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.health-overview .executive-reading {
+  padding: 15px 18px;
+  margin: 0;
+  border-left: 3px solid var(--condition);
+}
+.health-overview .executive-reading h2 {
+  font-size: 10px;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--condition);
+  margin-bottom: 5px;
+}
+.health-overview #executive-summary {
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.health-overview #executive-attention {
+  font-size: 12px;
+  margin-top: 5px;
+  color: #5d7281;
+}
+.sensor {
+  box-shadow: inset 0 2px var(--condition);
+  padding: 12px 16px;
+}
+.sensor.active {
+  box-shadow: inset 0 3px var(--condition);
+  background: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--condition) 10%, white),
+    #fff8
+  );
+}
+.sensor-health {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 9px 0 5px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.sensor-health b {
+  color: var(--condition);
+  font-size: 11px;
+}
+.sensor .status {
+  color: var(--condition);
+  margin-top: 6px;
+}
+.sensor .support {
+  font-size: 10px;
+}
+.sensor .health-track {
+  height: 3px;
+}
+.sensor svg {
+  color: var(--condition);
+}
+.reading[data-tone] {
+  border-top: 3px solid var(--condition);
+}
+.reading[data-tone] #finding-title {
+  color: var(--condition);
+  font-size: 21px;
+}
+.technical-details {
+  margin-top: 9px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.technical-details summary {
+  cursor: pointer;
+  width: fit-content;
+  list-style: none;
+  color: #6c8587;
+  font-size: 10px;
+  font-weight: 500;
+}
+.technical-details summary:before {
+  content: "+";
+  display: inline-block;
+  margin-right: 5px;
+}
+.technical-details[open] summary:before {
+  content: "−";
+}
+.technical-details[open] {
+  padding-top: 4px;
+}
+.technical-details p,
+.technical-details table {
+  margin: 8px 0 0;
+  line-height: 1.65;
+  font-size: 11px;
+}
+.technical-details dl {
+  margin-top: 10px;
+}
+.prediction[data-tone] {
+  border-top: 3px solid var(--condition);
+}
+.prediction[data-tone] .prob strong {
+  color: var(--condition);
+}
+.validation-headline {
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.4;
+  margin: 10px 0;
+}
+.recipe-analysis .method {
+  font-size: 11px;
+}
+.stat {
+  padding: 16px;
+}
+.stat h3 {
+  font-size: 15px;
+}
+.card-heading p,
+.chart-note {
+  font-size: 11px;
+}
+@media (max-width: 850px) {
+  .login {
+    max-width: 720px;
+    grid-template-columns: 0.95fr 1fr;
+  }
+  .login-intro {
+    padding: 30px 26px;
+  }
+  .login-intro h2 {
+    font-size: 28px;
+  }
+  .login-fields {
+    padding: 38px 28px;
+  }
+  .health-overview {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .is-locked main {
+    padding: 18px;
+    min-height: calc(100svh - 60px);
+  }
+  .login {
+    max-width: 430px;
+    grid-template-columns: 1fr;
+  }
+  .login-intro {
+    padding: 22px 25px;
+    border-right: 0;
+    border-bottom: 1px solid #fff;
+  }
+  .login-brand {
+    margin-bottom: 12px;
+    font-size: 17px;
+  }
+  .login-intro h2 {
+    font-size: 22px;
+  }
+  .login-intro h2 br {
+    display: none;
+  }
+  .login-intro p:not(.eyebrow),
+  .login-intro > .eyebrow,
+  .login-visual,
+  .login-features {
+    display: none;
+  }
+  .login-fields {
+    padding: 28px 25px;
+  }
+  .login-fields h1 {
+    font-size: 24px;
+  }
+  .health-overview {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .equipment-health {
+    padding: 12px 14px;
+  }
+  .equipment-score strong {
+    font-size: 30px;
+  }
+  .sensor {
+    padding: 11px 12px;
+  }
+  .sensor-health {
+    font-size: 9px;
+  }
+  .health-overview #executive-summary {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .health-track > span {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .login-intro h2 {
+    display: none;
+  }
+  .login-intro .login-brand {
+    margin-bottom: 0;
   }
 }

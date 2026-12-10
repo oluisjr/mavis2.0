@@ -1,4 +1,5 @@
 import { $, element, fmt, count, showTime, tableRow } from "./ui.js";
+import { recipeReading, toneForScore } from "./operator-insights.js";
 const plotConfig = {
   responsive: true,
   displayModeBar: false,
@@ -18,15 +19,15 @@ export async function drawRecipe(report, sensorId) {
   $("recipe-analysis").hidden = !report;
   if (!report) return;
   $("recipe-analysis-scope").textContent =
-    `${count(report.total)} soldas na receita · ${count(report.contexts)} no contexto · até ${showTime(report.origin)}`;
+    `${count(report.total)} soldas · ${count(report.contexts)} do mesmo tipo · até ${showTime(report.origin)}`;
   const table = element("table", "recipe-stats"),
     head = element("thead"),
     header = element("tr");
   for (const label of [
     "Sensor",
-    "Média receita¹",
-    "Média contexto",
-    "CV contexto",
+    "Média da receita",
+    "Mesmo tipo de solda",
+    "Variação (%)",
   ])
     header.append(element("th", null, label));
   head.append(header);
@@ -42,22 +43,19 @@ export async function drawRecipe(report, sensorId) {
       ),
     );
   table.append(body);
-  $("recipe-table").replaceChildren(
-    table,
-    element(
-      "p",
-      "method",
-      "¹ Média descritiva da receita, incluindo seus diferentes materiais e dimensões; a comparação de mudança usa apenas o mesmo contexto.",
-    ),
-  );
+  $("recipe-table").replaceChildren(table);
   const eligible = report.sensors.filter((s) => s.pct != null),
     selected = report.sensors.find((s) => s.id === sensorId);
   $("control-title").textContent =
-    `Controle histórico · ${selected.nome} (${selected.unidade})`;
-  $("recipe-reading").textContent = selected.text;
+    `Sinal ao longo das soldas · ${selected.nome} (${selected.unidade})`;
+  $("recipe-reading").textContent = recipeReading(selected);
+  $("recipe-metrics").textContent =
+    `${selected.text} EWMA: ${selected.ewmaAlert ? "fora da faixa" : "sem aviso"}; CUSUM: ${selected.cusumAlert ? "limite excedido" : "sem aviso"}. A média da receita inclui tipos de solda diferentes; a comparação mantém materiais e dimensões iguais. CV é o desvio padrão dividido pela média. Série offline e contagens preservadas.`;
   $("recipe-control-reading").textContent = selected.series.length
-    ? `EWMA ${selected.ewmaAlert ? "sinaliza deslocamento" : "dentro dos limites na última observação"}; CUSUM ${selected.cusumAlert ? "acumulou desvio acima de 5σ" : "abaixo do limiar de 5σ"}. Verifique a condição do sensor e o processo com a equipe responsável. Estes sinais não confirmam falha.`
-    : "Amostra insuficiente neste contexto. As médias da receita continuam disponíveis na tabela.";
+    ? selected.ewmaAlert || selected.cusumAlert
+      ? "A mudança se manteve nas últimas soldas. Confira o sensor e o processo."
+      : "Sem mudança persistente indicada nesta sequência."
+    : "Continue registrando soldas deste tipo para acompanhar a tendência.";
   await Promise.all([
     Plotly.react(
       $("recipe-drift-chart"),
@@ -68,7 +66,19 @@ export async function drawRecipe(report, sensorId) {
           x: eligible.map((s) => s.pct),
           y: eligible.map((s) => s.nome),
           marker: {
-            color: eligible.map((s) => (s.pct > 0 ? "#bb8054" : "#438b83")),
+            color: eligible.map((s) => {
+              const uncertain = !s.ci || (s.ci[0] <= 0 && s.ci[1] >= 0);
+              const severity = Math.max(
+                0,
+                Math.min(1, (Math.abs(s.pct) - 2) / 18),
+              );
+              const score = uncertain
+                ? Math.abs(s.pct) >= 5
+                  ? 84
+                  : 100
+                : Math.round(100 * (1 - severity));
+              return toneForScore(score).color;
+            }),
           },
           hovertemplate: "%{y}: %{x:.2f}%<extra></extra>",
         },
@@ -78,7 +88,7 @@ export async function drawRecipe(report, sensorId) {
         xaxis: {
           ...layout.xaxis,
           title: {
-            text: "Variação da média no contexto (%)",
+            text: "Mudança da média (%)",
             font: { size: 10 },
           },
         },
@@ -86,7 +96,7 @@ export async function drawRecipe(report, sensorId) {
           ? []
           : [
               {
-                text: "Histórico insuficiente para comparar as janelas",
+                text: "Ainda faltam soldas para comparar",
                 showarrow: false,
                 xref: "paper",
                 yref: "paper",
@@ -104,7 +114,7 @@ export async function drawRecipe(report, sensorId) {
             {
               type: "scatter",
               mode: "lines",
-              name: "Limite inferior EWMA",
+              name: "Limite inferior",
               x: selected.series.map((p) => p.index),
               y: selected.series.map((p) => p.low),
               line: { width: 1, color: "#c3d5d8" },
@@ -113,7 +123,7 @@ export async function drawRecipe(report, sensorId) {
             {
               type: "scatter",
               mode: "lines",
-              name: "Limite superior EWMA",
+              name: "Limite superior",
               x: selected.series.map((p) => p.index),
               y: selected.series.map((p) => p.high),
               fill: "tonexty",
@@ -133,7 +143,7 @@ export async function drawRecipe(report, sensorId) {
             {
               type: "scatter",
               mode: "lines",
-              name: "EWMA",
+              name: "Tendência",
               x: selected.series.map((p) => p.index),
               y: selected.series.map((p) => p.ewma),
               line: { width: 2, color: "#17866d" },
@@ -142,19 +152,19 @@ export async function drawRecipe(report, sensorId) {
         : [],
       {
         ...structuredClone(layout),
-        yaxis: {...layout.yaxis,type:'linear',tickformat:'.3~f'},
+        yaxis: { ...layout.yaxis, type: "linear", tickformat: ".3~f" },
         showlegend: true,
         legend: { orientation: "h", y: 1.25, font: { size: 9 } },
         margin: { ...layout.margin, t: 38 },
         xaxis: {
           ...layout.xaxis,
-          title: { text: "Ordem da solda no contexto", font: { size: 10 } },
+          title: { text: "Sequência de soldas parecidas", font: { size: 10 } },
         },
         annotations: selected.series.length
           ? []
           : [
               {
-                text: "Controle disponível com ≥ 40 soldas comparáveis",
+                text: "Avaliação disponível com 40 soldas parecidas",
                 showarrow: false,
                 xref: "paper",
                 yref: "paper",

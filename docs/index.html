@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#eef4f5" />
     <title>MAVIS · Inteligência da soldagem</title>
     <link rel="icon" href="./assets/mavis.png" />
-    <link rel="stylesheet" href="./static/liquid.css?v=59c279e44daf" />
+    <link rel="stylesheet" href="./static/liquid.css?v=994b0baf9cb3" />
     <script defer src="./assets/plotly.js"></script>
-    <script src="./supabase-config.js?v=59c279e44daf"></script>
-    <script type="module" src="./static/dashboard.js?v=59c279e44daf"></script>
+    <script src="./supabase-config.js?v=994b0baf9cb3"></script>
+    <script type="module" src="./static/dashboard.js?v=994b0baf9cb3"></script>
   </head>
   <body>
     <a class="skip" href="#principal">Ir ao conteúdo</a>
@@ -28,51 +28,128 @@
     </header>
     <main id="principal">
       <section id="login" class="glass login" hidden>
-        <p class="eyebrow">INTELIGÊNCIA DA SOLDAGEM</p>
-        <h1>Entre no MAVIS</h1>
-        <p>Seus indicadores, análises e histórico em um só lugar.</p>
-        <div
-          id="login-methods"
-          class="login-methods"
-          hidden
-          aria-label="Forma de acesso"
-        >
-          <button id="login-with-password" type="button" aria-pressed="true">
-            E-mail e senha
-          </button>
-          <button id="login-with-code" type="button" aria-pressed="false">
-            Código por e-mail
-          </button>
+        <aside class="login-intro">
+          <div class="login-brand">
+            <img src="./assets/mavis.png" alt="" /><span>MAVIS</span>
+          </div>
+          <p class="eyebrow">INTELIGÊNCIA DA SOLDAGEM</p>
+          <h2>Veja os sinais.<br />Saiba onde agir.</h2>
+          <p>Uma visão clara da sua operação, dos sensores à manutenção.</p>
+          <div class="login-visual" aria-hidden="true">
+            <div class="visual-top"><span>Visão da operação</span><i></i></div>
+            <svg viewBox="0 0 360 135" fill="none">
+              <path
+                d="M0 35H360M0 75H360M0 115H360"
+                stroke="currentColor"
+                opacity=".12"
+              />
+              <path
+                d="M8 105L40 100L74 108L108 76L142 83L176 58L210 66L244 38L278 47L312 20L352 27"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M8 105L40 100L74 108L108 76L142 83L176 58L210 66L244 38L278 47L312 20L352 27V135H8Z"
+                fill="currentColor"
+                opacity=".07"
+              />
+            </svg>
+            <div class="visual-bars">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+              ><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="login-features">
+            <span>Sensores</span><span>Saúde</span><span>Manutenção</span>
+          </div>
+        </aside>
+        <div class="login-fields">
+          <p class="eyebrow">SEU PAINEL DE CONTROLE</p>
+          <h1>Acesse o MAVIS</h1>
+          <p class="login-subtitle">Entre para acompanhar sua operação.</p>
+          <div
+            id="login-methods"
+            class="login-methods"
+            role="group"
+            hidden
+            aria-label="Forma de acesso"
+          >
+            <button id="login-with-password" type="button" aria-pressed="true">
+              E-mail e senha
+            </button>
+            <button id="login-with-code" type="button" aria-pressed="false">
+              Código por e-mail
+            </button>
+          </div>
+          <form id="login-form">
+            <label id="email-label" hidden
+              >E-mail<input
+                id="login-email"
+                name="email"
+                type="email"
+                placeholder="seu@email.com"
+                autocomplete="email"
+            /></label>
+            <label id="otp-label" hidden
+              >Código recebido por e-mail<input
+                id="login-code"
+                name="code"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                pattern="[0-9]{6,10}"
+                minlength="6"
+                maxlength="10"
+            /></label>
+            <label id="password-label"
+              >Senha<span class="password-field"
+                ><input
+                  id="login-password"
+                  name="senha"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Digite sua senha"
+                  required /><button
+                  id="toggle-password"
+                  type="button"
+                  aria-label="Mostrar senha"
+                  aria-pressed="false"
+                >
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"
+                    />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg></button></span></label
+            ><button id="login-submit" class="primary">Entrar</button>
+          </form>
+          <p id="login-status" role="status"></p>
+          <p id="login-error" role="alert"></p>
+          <button id="reset-login" type="button" hidden>Voltar</button>
+          <div class="login-security">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              aria-hidden="true"
+            >
+              <rect x="5" y="10" width="14" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
+            >Acesso restrito às contas autorizadas.
+          </div>
         </div>
-        <form id="login-form">
-          <label id="email-label" hidden
-            >E-mail<input
-              id="login-email"
-              name="email"
-              type="email"
-              autocomplete="email"
-          /></label>
-          <label id="otp-label" hidden
-            >Código recebido por e-mail<input
-              id="login-code"
-              name="code"
-              autocomplete="one-time-code"
-              inputmode="numeric"
-              pattern="[0-9]{6,10}"
-              minlength="6"
-              maxlength="10"
-          /></label>
-          <label id="password-label"
-            >Senha<input
-              name="senha"
-              type="password"
-              autocomplete="current-password"
-              required /></label
-          ><button id="login-submit" class="primary">Entrar</button>
-        </form>
-        <p id="login-status" role="status"></p>
-        <p id="login-error" role="alert"></p>
-        <button id="reset-login" type="button" hidden>Voltar</button>
       </section>
       <p id="startup" role="status">Preparando o monitor…</p>
       <div id="workspace" hidden>
@@ -105,18 +182,61 @@
           Atualizando análises…
         </p>
         <div id="results" hidden>
-          <section
-            class="glass executive-reading"
-            aria-labelledby="executive-title"
-          >
-            <h2 id="executive-title">Leitura executiva</h2>
-            <p id="executive-summary"></p>
-            <p id="executive-attention" class="method"></p>
+          <section class="health-overview" aria-label="Saúde e próximos passos">
+            <article
+              id="equipment-health"
+              class="glass equipment-health"
+              data-tone="unknown"
+            >
+              <div class="health-heading">
+                <h2>Saúde da soldadora</h2>
+                <span id="equipment-status" class="condition-label"
+                  >Sem avaliação</span
+                >
+              </div>
+              <div class="equipment-score">
+                <strong id="equipment-score">—</strong><span>/ 100</span>
+              </div>
+              <div class="health-track"><span id="equipment-meter"></span></div>
+              <p id="equipment-coverage"></p>
+            </article>
+            <article
+              id="executive-reading"
+              class="glass executive-reading"
+              data-tone="unknown"
+            >
+              <h2 id="executive-title">O que fazer agora</h2>
+              <p id="executive-summary"></p>
+              <p id="executive-attention"></p>
+              <details class="technical-details">
+                <summary>Ver detalhes da avaliação</summary>
+                <p id="executive-evidence"></p>
+                <p>
+                  Saúde é uma nota dos sinais medidos, não a chance de falhar
+                  nem o tempo de vida da máquina. Quanto menor a nota, maior o
+                  desvio do padrão. A nota geral segue o componente com o pior
+                  sinal avaliado. Sem histórico suficiente, a avaliação fica
+                  cinza.
+                </p>
+                <p>
+                  Componentes representam os circuitos associados aos sensores.
+                  Faixa por ponto: P05–P95 das curvas anteriores. Nota: 100 × (1
+                  − maior desvio normalizado), usando leituras fora da faixa
+                  acima de 15%, trecho contínuo acima de 50%, pico acima do
+                  limite robusto, mudança confirmada da média acima de 2% e
+                  aumento confirmado da oscilação acima de 5%. Variação ainda
+                  incerta limita a nota a 84. São necessárias 12 curvas
+                  anteriores; dados faltantes nunca viram nota verde. As faixas
+                  e pesos são regras de acompanhamento que precisam de validação
+                  operacional.
+                </p>
+              </details>
+            </article>
           </section>
           <div class="section-label">
             <h2>Sensores da solda selecionada</h2>
             <span
-              >Médias em unidades de engenharia · Temperatura indisponível</span
+              >Toque em um sensor para ver mais · Temperatura indisponível</span
             >
           </div>
           <section
@@ -128,7 +248,7 @@
             <article class="glass line-card">
               <header class="card-heading">
                 <div>
-                  <h2>Evolução da média entre soldas</h2>
+                  <h2>Como a média está mudando</h2>
                   <p id="sequence-scope"></p>
                 </div>
                 <span class="badge neutral">Linha</span>
@@ -141,7 +261,7 @@
               <footer id="sequence-note" class="chart-note"></footer>
             </article>
             <article class="glass reading">
-              <p class="eyebrow">LEITURA DO SENSOR</p>
+              <p class="eyebrow">RESUMO DO SENSOR</p>
               <h2 id="finding-title"></h2>
               <p id="finding"></p>
               <div class="profile-heading">
@@ -169,27 +289,33 @@
                 </select>
               </header>
               <div id="daily-chart" class="analysis-plot"></div>
-              <p class="chart-note">
-                Linha mostra o P90 da oscilação local; pontos em cobre destacam
-                o maior pico do período.
-              </p>
+              <details class="technical-details">
+                <summary>Como ler o gráfico</summary>
+                <p>
+                  A linha mostra o P90 da oscilação local; os pontos destacam o
+                  maior pico de cada período. Os números originais são
+                  preservados.
+                </p>
+              </details>
             </article>
             <article class="glass chart-card">
-              <h2>Início e fim da sequência</h2>
+              <h2>Antes e agora</h2>
               <p id="comparison-scope" class="chart-note"></p>
               <div id="comparison-chart" class="analysis-plot"></div>
               <p id="comparison-note" class="chart-note"></p>
             </article>
             <article class="glass chart-card">
-              <h2>Pontos fora da faixa por sensor</h2>
-              <p class="chart-note">
-                Proporção fora da referência P05–P95 na solda selecionada
-              </p>
+              <h2>Leituras fora do padrão</h2>
               <div id="outlier-chart" class="analysis-plot"></div>
-              <p class="chart-note">
-                As barras usam percentuais para comparar sensores com unidades
-                diferentes.
-              </p>
+              <details class="technical-details">
+                <summary>Ver referência usada</summary>
+                <p>
+                  Percentual de pontos fora da faixa histórica P05–P95 na solda
+                  selecionada. As barras usam percentuais para comparar sensores
+                  com unidades diferentes. Sair da faixa não confirma defeito na
+                  solda.
+                </p>
+              </details>
             </article>
           </section>
           <section id="estatisticas" class="statistics">
@@ -201,14 +327,9 @@
           </section>
           <section id="recipe-analysis" class="glass recipe-analysis" hidden>
             <div class="section-label">
-              <h2>Receita e estabilidade do processo</h2>
+              <h2>Como esta receita está se comportando</h2>
               <span id="recipe-analysis-scope"></span>
             </div>
-            <p class="method">
-              Consolidado da receita até a solda selecionada. A comparação
-              temporal mantém materiais, MeasP, espessuras e larguras iguais.
-              Cada solda tem o mesmo peso.
-            </p>
             <div class="recipe-grid">
               <div>
                 <div id="recipe-table"></div>
@@ -224,37 +345,37 @@
             <details>
               <summary>Método e interpretação dos índices</summary>
               <p class="method">
-                Referência congelada nas primeiras 70% das soldas do contexto,
-                limitada a 100; monitoramento posterior, com no mínimo 40 soldas
-                totais. Comparação com até 30 últimas soldas; IC95% por
-                bootstrap circular em blocos, 500 reamostragens. Faixa
-                individual: mediana ± 3 × escala robusta (MAD), com piso pela
-                resolução. EWMA λ=0,2/L=3; CUSUM k=0,5/h=5. CV: desvio padrão
-                dividido pela média. Os limites descrevem o processo observado e
-                requerem avaliação de estabilidade. Sinal de controle não
-                confirma defeito, causa ou probabilidade de parada. Cpk/Ppk
-                exigem limites de engenharia.
+                Consolidado até a solda selecionada. A comparação mantém
+                receita, materiais, MeasP, espessuras e larguras iguais. Cada
+                solda tem o mesmo peso. Referência congelada nas primeiras 70%
+                das soldas do contexto, limitada a 100; monitoramento posterior,
+                com no mínimo 40 soldas totais. Comparação com até 30 últimas
+                soldas; IC95% por bootstrap circular em blocos, 500
+                reamostragens. Faixa individual: mediana ± 3 × escala robusta
+                (MAD), com piso pela resolução. EWMA λ=0,2/L=3; CUSUM k=0,5/h=5.
+                CV: desvio padrão dividido pela média. Os limites descrevem o
+                processo observado e requerem avaliação de estabilidade. Sinal
+                de controle não confirma defeito, causa ou probabilidade de
+                parada. Cpk/Ppk exigem limites de engenharia.
               </p>
+              <p id="recipe-metrics" class="method"></p>
             </details>
           </section>
           <section id="previsao" class="forecast">
             <div class="section-label">
-              <h2>Cenário de falha e evidências</h2>
-              <span
-                >Corretivas elétricas inesperadas · Horizonte de oito
-                horas</span
-              >
+              <h2>Possibilidade de parada</h2>
+              <span>Estimativa para as próximas 8 horas</span>
             </div>
             <div class="forecast-grid">
               <article class="glass prediction">
                 <div class="card-heading">
-                  <h3>Cenário a partir da solda</h3>
-                  <span class="badge">Experimental</span>
+                  <h3>O que os sinais indicam</h3>
+                  <span class="badge">Em teste</span>
                 </div>
                 <div id="prediction-body"></div>
               </article>
               <article class="glass validation">
-                <h3>Como a regra se comportou no teste</h3>
+                <h3>Os avisos têm ajudado?</h3>
                 <div id="validation-body"></div>
               </article>
             </div>
@@ -296,25 +417,26 @@
               Monitor detalhado dos quatro sensores
               <span>Por solda · Diário · Mensal · Anual</span>
             </summary>
-            <p class="method">
-              Por solda mostra as leituras e a faixa P05–P95. Os períodos
-              mostram P90 da oscilação e o maior pico local. Selecione um pico
-              para abrir a solda.
-            </p>
+            <details class="technical-details">
+              <summary>Como ler as análises</summary>
+              <p class="method">
+                Por solda mostra as leituras e a faixa P05–P95. Os períodos
+                mostram P90 da oscilação e o maior pico local. Selecione um pico
+                para abrir a solda.
+              </p>
+            </details>
             <div id="period-charts"></div>
           </details>
         </div>
         <section id="maintenance" aria-labelledby="maintenance-title">
           <div class="section-label">
-            <h2 id="maintenance-title">
-              O que o histórico de manutenção sugere
-            </h2>
+            <h2 id="maintenance-title">O que já causou paradas</h2>
             <span>Últimos episódios por componente</span>
           </div>
           <p id="maintenance-error" class="message" hidden></p>
           <div class="maintenance-grid">
             <article class="glass">
-              <h3>Recorrência de corretivas elétricas</h3>
+              <h3>Onde as paradas se repetem</h3>
               <div id="ranking"></div>
             </article>
             <article class="glass">
