@@ -16,11 +16,21 @@ const client = createClient(config.url, config.key, {
   },
 });
 const cache = {
+  user: null,
   catalog: null,
   recipes: new Map(),
   curves: new Map(),
   meta: new Map(),
 };
+client.auth.onAuthStateChange((_event, session) => {
+  const next = session?.user.id ?? null;
+  if (next !== cache.user) {
+    const changed = cache.user !== null;
+    cache.user = next;
+    refreshData();
+    if (changed) globalThis.dispatchEvent(new Event("mavis-auth-changed"));
+  }
+});
 function fail(error) {
   throw Object.assign(
     new Error(error.message ?? "Não foi possível consultar o banco."),
@@ -29,7 +39,10 @@ function fail(error) {
 }
 async function result(query) {
   const r = await query;
-  if (r.error) fail({ ...r.error, status: r.status });
+  if (r.error) {
+    if ([401, 403].includes(r.status)) refreshData();
+    fail({ ...r.error, status: r.status });
+  }
   return r.data;
 }
 async function metadata(key) {

@@ -1,4 +1,4 @@
-import { createClient } from "./vendor/supabase.js?v=88b52effbd23";
+import { createClient } from "./vendor/supabase.js?v=f4ebe11e2759";
 import {
   buildPanel,
   buildMap,
@@ -6,7 +6,7 @@ import {
   decodeCurve,
   comparable,
   recipeOverview,
-} from "./supabase-analytics.js?v=88b52effbd23";
+} from "./supabase-analytics.js?v=f4ebe11e2759";
 const config = globalThis.MAVIS_SUPABASE;
 const client = createClient(config.url, config.key, {
   auth: {
@@ -16,11 +16,21 @@ const client = createClient(config.url, config.key, {
   },
 });
 const cache = {
+  user: null,
   catalog: null,
   recipes: new Map(),
   curves: new Map(),
   meta: new Map(),
 };
+client.auth.onAuthStateChange((_event, session) => {
+  const next = session?.user.id ?? null;
+  if (next !== cache.user) {
+    const changed = cache.user !== null;
+    cache.user = next;
+    refreshData();
+    if (changed) globalThis.dispatchEvent(new Event("mavis-auth-changed"));
+  }
+});
 function fail(error) {
   throw Object.assign(
     new Error(error.message ?? "Não foi possível consultar o banco."),
@@ -29,7 +39,10 @@ function fail(error) {
 }
 async function result(query) {
   const r = await query;
-  if (r.error) fail({ ...r.error, status: r.status });
+  if (r.error) {
+    if ([401, 403].includes(r.status)) refreshData();
+    fail({ ...r.error, status: r.status });
+  }
   return r.data;
 }
 async function metadata(key) {
@@ -222,7 +235,7 @@ export async function supabaseApi(path, options = {}) {
     if (!cat.sensores.some((s) => s.id === sensor))
       throw new Error("Sensor inválido.");
     const rows = await recipeRows(target.recipe_id);
-    const { mapPlan } = await import("./supabase-analytics.js?v=88b52effbd23");
+    const { mapPlan } = await import("./supabase-analytics.js?v=f4ebe11e2759");
     const plan = mapPlan(rows, target, sensor, cat),
       decoded = await curves(plan.needed);
     return buildMap(rows, target, sensor, cat, decoded);
@@ -230,7 +243,7 @@ export async function supabaseApi(path, options = {}) {
   throw new Error("Consulta não disponível no MAVIS.");
 }
 export async function historyRecords(params) {
-  const { weldRecord } = await import("./supabase-analytics.js?v=88b52effbd23");
+  const { weldRecord } = await import("./supabase-analytics.js?v=f4ebe11e2759");
   return filtered(await recipeRows(Number(params.get("receita"))), params)
     .slice()
     .reverse()

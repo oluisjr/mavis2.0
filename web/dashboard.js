@@ -863,6 +863,14 @@ $("logout").addEventListener("click", async () => {
   showLogin();
 });
 $("reset-login").addEventListener("click", setupSupabaseLogin);
+globalThis.addEventListener("mavis-auth-changed", () => {
+  state.request?.abort();
+  state.mapRequest?.abort();
+  state.panel = null;
+  state.map = null;
+  state.maintenance = null;
+  showLogin();
+});
 setupSupabaseLogin();
 try {
   const s = await api("sessao");

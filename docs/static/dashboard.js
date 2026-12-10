@@ -7,10 +7,10 @@ import {
   showDate,
   showTime,
   tableRow,
-} from "./ui.js?v=88b52effbd23";
-import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=88b52effbd23";
-import { drawComparisons, drawOscillation } from "./comparisons.js?v=88b52effbd23";
-import { drawRecipe } from "./recipe-panel.js?v=88b52effbd23";
+} from "./ui.js?v=f4ebe11e2759";
+import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=f4ebe11e2759";
+import { drawComparisons, drawOscillation } from "./comparisons.js?v=f4ebe11e2759";
+import { drawRecipe } from "./recipe-panel.js?v=f4ebe11e2759";
 
 const percent = new Intl.NumberFormat("pt-BR", {
   style: "percent",
@@ -487,7 +487,7 @@ async function load(weld = "") {
 }
 async function liveHistory() {
   if (!globalThis.MAVIS_SUPABASE) return;
-  const { historyRecords } = await import("./supabase-api.js?v=88b52effbd23");
+  const { historyRecords } = await import("./supabase-api.js?v=f4ebe11e2759");
   const rows = await historyRecords(query());
   let details = $("live-history");
   if (!details) {
@@ -780,7 +780,7 @@ async function start(session) {
 $("filters").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (globalThis.MAVIS_SUPABASE) {
-    const { refreshData } = await import("./supabase-api.js?v=88b52effbd23");
+    const { refreshData } = await import("./supabase-api.js?v=f4ebe11e2759");
     refreshData();
   }
   load();
@@ -823,7 +823,7 @@ $("login-form").addEventListener("submit", async (e) => {
   button.disabled = true;
   try {
     if (globalThis.MAVIS_SUPABASE) {
-      const { requestCode, verifyCode } = await import("./supabase-api.js?v=88b52effbd23");
+      const { requestCode, verifyCode } = await import("./supabase-api.js?v=f4ebe11e2759");
       const email = e.target.elements.email.value.trim();
       $("login-error").textContent = "";
       if (!codeRequested) {
@@ -863,6 +863,14 @@ $("logout").addEventListener("click", async () => {
   showLogin();
 });
 $("reset-login").addEventListener("click", setupSupabaseLogin);
+globalThis.addEventListener("mavis-auth-changed", () => {
+  state.request?.abort();
+  state.mapRequest?.abort();
+  state.panel = null;
+  state.map = null;
+  state.maintenance = null;
+  showLogin();
+});
 setupSupabaseLogin();
 try {
   const s = await api("sessao");
