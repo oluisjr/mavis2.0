@@ -121,6 +121,100 @@
       </section>
       <p id="startup" role="status">Preparando o monitor…</p>
       <div id="workspace" hidden>
+        <section id="manager-panel" class="manager" hidden aria-label="Visão da operação">
+          <div class="manager-heading">
+            <div><h1>Visão da operação</h1><p>Linha LZG1 · Soldagem</p></div>
+            <div class="manager-focus">
+              <button id="mg-prev" type="button" aria-label="Dia anterior">‹</button>
+              <label class="manager-day-label">Dia em foco <strong id="mg-day-text"></strong><span aria-hidden="true">▦</span><input id="mg-day" type="date" aria-label="Dia em foco"></label>
+              <button id="mg-next" type="button" aria-label="Próximo dia">›</button>
+            </div>
+          </div>
+          <div class="manager-filters" aria-label="Filtros do histórico">
+            <span class="manager-chip">Linha LZG1</span>
+            <label>Receita <select id="mg-recipe"></select></label>
+            <label>Entrada <select id="mg-in"></select></label>
+            <label>Saída <select id="mg-out"></select></label>
+            <div class="manager-switch" aria-label="Período do histórico">
+              <button type="button" data-range="7">7 dias</button><button type="button" data-range="30">30 dias</button>
+              <button type="button" data-range="90">90 dias</button><button type="button" data-range="all">Todo o histórico</button>
+            </div>
+            <button id="mg-dates" type="button" aria-haspopup="dialog">Definir período</button>
+            <button id="mg-refresh" type="button" aria-label="Atualizar dados" title="Atualizar dados">↻</button>
+          </div>
+          <p id="mg-status" class="manager-message" role="status" hidden></p>
+          <p class="manager-scope" id="mg-day-scope">Resumo do dia em foco</p>
+          <div class="manager-kpis">
+            <article class="manager-card"><span class="kpi-icon mint" aria-hidden="true">◇</span><div><h2>Soldas do dia</h2><strong id="mg-count">—</strong><small id="mg-coverage"></small></div></article>
+            <article class="manager-card"><span class="kpi-icon amber" aria-hidden="true">△</span><div><h2>Soldas com desvio</h2><strong id="mg-outliers">—</strong><button class="manager-link" type="button" data-action="day">Ver soldas da data →</button></div></article>
+            <article class="manager-card"><span class="kpi-icon mint" aria-hidden="true">∿</span><div><h2>Condição dos sinais</h2><strong id="mg-condition">—</strong><small id="mg-condition-state"></small></div><meter id="mg-meter" min="0" max="100" value="0" hidden aria-label="Condição dos sinais"></meter></article>
+            <article class="manager-card"><span class="kpi-icon rose" aria-hidden="true">▤</span><div><h2>Verificações pendentes</h2><strong id="mg-pending">—</strong><small id="mg-completed"></small></div></article>
+          </div>
+          <article class="manager-card manager-analysis" id="mg-analysis">
+            <header><h2>Análise do MAVIS</h2><span id="mg-analysis-sensor" class="manager-sensor-chip"></span><button class="manager-link" data-action="evidence" type="button">Ver evidências →</button></header>
+            <div class="manager-analysis-columns">
+              <div><h3>Interpretação dos sinais</h3><p id="mg-interpretation">Selecione uma solda para avaliar.</p><small id="mg-interpretation-note"></small></div>
+              <div><h3>Tendência global</h3><p id="mg-global">—</p><small id="mg-global-note"></small></div>
+              <div><h3>Tendência por solda</h3><p id="mg-trend">—</p><small id="mg-trend-note"></small></div>
+            </div>
+          </article>
+          <div class="manager-grid manager-main-row">
+            <article class="manager-card" id="mg-history">
+              <header><div><h2>Histórico completo por data</h2><p id="mg-history-scope"></p></div>
+                <div class="manager-switch" aria-label="Agrupamento do gráfico">
+                  <button type="button" data-view="weld">Por solda</button><button type="button" data-view="day">Dia</button><button type="button" data-view="month">Mês</button>
+                </div>
+              </header>
+              <div class="manager-legend"><span>━ Média</span><span>▪ Faixa habitual</span><span>● Desvio</span><span>┆ Parada</span></div>
+              <div class="manager-history-grid">
+                <div id="mg-sensor-keys"></div>
+                <div id="mg-history-plot" aria-label="Histórico dos quatro sensores"></div>
+                <div id="mg-sensor-values"></div>
+              </div>
+              <div class="manager-context"><span id="mg-history-context"></span><button class="manager-link" type="button" data-action="day">Ver soldas da data →</button></div>
+            </article>
+            <article class="manager-card" id="mg-checks">
+              <header><h2>Verificações do dia</h2><span id="mg-check-date"></span></header>
+              <p id="mg-check-summary"></p>
+              <div id="mg-check-list"></div>
+              <div class="manager-forecast">
+                <strong>Previsão de falha</strong><span class="manager-chip">Em validação</span>
+                <button class="manager-link" type="button" data-action="forecast">Consultar evidências →</button>
+              </div>
+            </article>
+          </div>
+          <div class="manager-grid manager-halves">
+            <article class="manager-card">
+              <header><div><h2>O que mudou nos sensores</h2><p>Últimos 7 dias × 7 dias anteriores · contexto comparável</p></div><button class="manager-link" type="button" data-action="evidence">Ver análise estatística →</button></header>
+              <div id="mg-comparison"></div>
+            </article>
+            <article class="manager-card" id="mg-maintenance">
+              <header><div><h2>Onde as paradas pesam mais</h2><p id="mg-stop-scope">Tempo perdido no histórico de paradas</p></div><button class="manager-link" type="button" data-action="stops">Abrir histórico de paradas →</button></header>
+              <div id="mg-stops"></div>
+            </article>
+          </div>
+          <div class="manager-card manager-explore" id="mg-explore">
+            <h2>Explorar a solda em foco</h2>
+            <label>Sensor <select id="mg-sensor"></select></label><label>Solda <select id="mg-weld"></select></label>
+          </div>
+          <div class="manager-grid manager-halves">
+            <article class="manager-card" id="mg-map-card">
+              <header><div><h2>Como o desvio se repete</h2><p id="mg-map-scope"></p></div><div class="manager-switch" aria-label="Modo do mapa"><button type="button" data-map="3d">3D</button><button type="button" data-map="2d">2D</button></div><button class="manager-link" data-action="expand-map" type="button" aria-label="Ampliar mapa">⤢</button></header>
+              <div id="mg-map-plot" aria-label="Mapa das curvas comparáveis"></div><p id="mg-map-note" class="manager-plot-note"></p>
+            </article>
+            <article class="manager-card">
+              <header><div><h2>Curva da solda selecionada</h2><p id="mg-profile-scope"></p></div><div class="manager-legend"><span>━ Leitura</span><span>┄ Referência</span><span>▪ Faixa habitual</span></div></header>
+              <div id="mg-profile" aria-label="Curva individual da solda"></div>
+              <div class="manager-context"><span id="mg-profile-note"></span><button class="manager-link" type="button" data-action="record">Abrir registro completo →</button></div>
+            </article>
+          </div>
+          <footer class="manager-footer">MAVIS · Monitoramento, análise e visualização da soldagem</footer>
+          <dialog id="mg-dialog" class="manager-dialog">
+            <div class="manager-dialog-head"><h2 id="mg-dialog-title"></h2><form method="dialog"><button aria-label="Fechar" type="submit">×</button></form></div>
+            <div id="mg-dialog-body"></div>
+          </dialog>
+        </section>
+        <div id="legacy-dashboard">
         <p id="pages-note" class="message" hidden></p>
         <div class="hero">
           <div>
@@ -425,6 +519,7 @@
             importada</span
           >
         </footer>
+        </div>
       </div>
     </main>
   </body>

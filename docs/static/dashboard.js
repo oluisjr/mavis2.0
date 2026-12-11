@@ -7,21 +7,23 @@ import {
   showDate,
   showTime,
   tableRow,
-} from "./ui.js?v=33c7ab4ce51d";
-import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=33c7ab4ce51d";
-import { drawComparisons, drawOscillation } from "./comparisons.js?v=33c7ab4ce51d";
-import { drawRecipe } from "./recipe-panel.js?v=33c7ab4ce51d";
+} from "./ui.js?v=fc4b3209318c";
+import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=fc4b3209318c";
+import { drawComparisons, drawOscillation } from "./comparisons.js?v=fc4b3209318c";
+import { drawRecipe } from "./recipe-panel.js?v=fc4b3209318c";
 import {
   equipmentHealth,
   simpleChange,
   toneForScore,
-} from "./operator-insights.js?v=33c7ab4ce51d";
+} from "./operator-insights.js?v=fc4b3209318c";
 
 const percent = new Intl.NumberFormat("pt-BR", {
   style: "percent",
   maximumFractionDigits: 2,
 });
 const pct = (v) => (v == null ? "—" : percent.format(v));
+let manager;
+let managerNavigation;
 const state = {
   catalog: null,
   panel: null,
@@ -561,7 +563,7 @@ async function load(weld = "") {
 }
 async function liveHistory() {
   if (!globalThis.MAVIS_SUPABASE) return;
-  const { historyRecords } = await import("./supabase-api.js?v=33c7ab4ce51d");
+  const { historyRecords } = await import("./supabase-api.js?v=fc4b3209318c");
   const rows = await historyRecords(query());
   let details = $("live-history");
   if (!details) {
@@ -753,6 +755,17 @@ function setupTokenLogin() {
   $("login-submit").textContent = "Entrar no painel →";
 }
 function showLogin() {
+  manager?.dispose();
+  manager = null;
+  managerNavigation?.abort();
+  $("legacy-dashboard").hidden = false;
+  $("manager-legacy-return")?.remove();
+  const nav = document.querySelector(".masthead nav");
+  if (nav.dataset.original) {
+    nav.innerHTML = nav.dataset.original;
+    delete nav.dataset.original;
+  }
+  $("logout").hidden = true;
   setupTokenLogin();
   document.body.classList.add("is-locked");
   $("live-history")?.remove();
@@ -763,12 +776,74 @@ function showLogin() {
   $("login").hidden = false;
   $("base-state").textContent = "Acesso à base";
 }
+async function startManager(session) {
+  manager?.dispose();
+  managerNavigation?.abort();
+  managerNavigation = new AbortController();
+  const signal = managerNavigation.signal;
+  const nav = document.querySelector(".masthead nav");
+  nav.dataset.original ??= nav.innerHTML;
+  nav.replaceChildren(...[
+    ["Visão geral", "manager-panel"], ["Histórico", "mg-history"],
+    ["Análises", "mg-analysis"], ["Paradas", "mg-maintenance"], ["Acessos", "access-panel"],
+  ].map(([name, id], index) => {
+    const link = element("a", index === 0 ? "active" : null, name);
+    link.href = "#" + id;
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      $("legacy-dashboard").hidden = true;
+      $("manager-panel").hidden = false;
+      const target = $(id);
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      target?.scrollIntoView({block:"start"});
+      for (const sibling of nav.children) sibling.classList.toggle("active", sibling === link);
+    }, {signal});
+    return link;
+  }));
+  $("workspace").hidden = false;
+  $("startup").hidden = true;
+  $("login").hidden = true;
+  $("logout").hidden = false;
+  document.body.classList.remove("is-locked");
+  $("base-state").textContent = `Base até ${showDate(state.catalog.fim)} · Modo histórico`;
+  $("recipe").replaceChildren(...state.catalog.receitas.map(r => new Option(String(r.id), String(r.id))));
+  const footer = document.querySelector("#workspace .page-footer");
+  const { mountAccessPanel } = await import("./access-panel.js?v=fc4b3209318c");
+  mountAccessPanel(session.identity);
+  if ($("access-panel")) $("workspace").append($("access-panel"));
+  if ($("access-identity")) footer.before($("access-identity"));
+  if (signal.aborted) return;
+  const {mountManager} = await import("./manager.js?v=fc4b3209318c");
+  if (signal.aborted) return;
+  manager = mountManager(state.catalog, session, {async openRecord(weld, sensor, entry, exit) {
+    $("legacy-dashboard").hidden = false;
+    $("manager-panel").hidden = true;
+    if (!$("manager-legacy-return")) {
+      const button = element("button", "primary", "← Voltar à visão da operação");
+      button.id = "manager-legacy-return";
+      button.type = "button";
+      button.addEventListener("click", () => nav.firstElementChild.click(), {signal});
+      $("legacy-dashboard").prepend(button);
+    }
+    $("recipe").value = weld.receita;
+    materialOptions();
+    $("entry").value = entry;
+    $("exit").value = exit;
+    $("start").value = "";
+    $("end").value = "";
+    state.sensor = sensor;
+    $("legacy-dashboard").scrollIntoView({block:"start"});
+    await Promise.allSettled([load(String(weld.id)), maintenance()]);
+  }});
+  await manager.ready;
+}
 async function start(session) {
   state.catalog = await api("catalogo");
   if (!state.catalog.sensores.length) throw Error("Nenhum sensor habilitado.");
   state.catalog.sensores.sort(
     (a, b) => Number(b.id === "CORRENTE") - Number(a.id === "CORRENTE"),
   );
+  if (globalThis.MAVIS_SUPABASE) return startManager(session);
   if (!active()) state.sensor = state.catalog.sensores[0].id;
   $("recipe").replaceChildren(
     ...state.catalog.receitas.map(
@@ -818,22 +893,6 @@ async function start(session) {
   if (state.catalog.receitas.some((r) => String(r.id) === preferred))
     $("recipe").value = preferred;
   materialOptions();
-  if (globalThis.MAVIS_SUPABASE) {
-    message(
-      "pages-note",
-      "BASE OPERACIONAL · Selecione receita, materiais e período para analisar os sensores.",
-    );
-    const historyNav = document.querySelector(
-      '.masthead nav a[href="/soldas"]',
-    );
-    if (historyNav) {
-      historyNav.href = "#live-history";
-      historyNav.addEventListener("click", () => {
-        const section = $("live-history");
-        if (section) section.open = true;
-      });
-    }
-  }
   if (state.catalog.demonstracao) {
     document.querySelector(".line-badge").textContent = "DADOS SIMULADOS";
     document.querySelector(".prediction .badge").textContent = "Simulação";
@@ -847,16 +906,12 @@ async function start(session) {
   $("logout").hidden = !session.senha_configurada;
   $("base-state").textContent =
     `${state.catalog.demonstracao ? "Demonstração · " : globalThis.MAVIS_STATIC ? "Avaliação · " : ""}Base até ${showDate(state.catalog.fim)}`;
-  if (globalThis.MAVIS_SUPABASE) {
-    const { mountAccessPanel } = await import("./access-panel.js?v=33c7ab4ce51d");
-    mountAccessPanel(session.identity);
-  }
   await Promise.allSettled([load(url.get("solda") ?? ""), maintenance()]);
 }
 $("filters").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (globalThis.MAVIS_SUPABASE) {
-    const { refreshData } = await import("./supabase-api.js?v=33c7ab4ce51d");
+    const { refreshData } = await import("./supabase-api.js?v=fc4b3209318c");
     refreshData();
   }
   load();
@@ -901,7 +956,7 @@ $("login-form").addEventListener("submit", async (e) => {
   button.textContent = "Aguarde…";
   try {
     if (globalThis.MAVIS_SUPABASE) {
-      const { signInToken } = await import("./supabase-api.js?v=33c7ab4ce51d");
+      const { signInToken } = await import("./supabase-api.js?v=fc4b3209318c");
       $("login-error").textContent = "";
       const session = await signInToken(e.target.elements.token.value);
       e.target.reset();

@@ -1,9 +1,10 @@
-import { element, tableRow } from "./ui.js?v=33c7ab4ce51d";
-import { accessRequest, accessIdentity } from "./supabase-api.js?v=33c7ab4ce51d";
+import { element, tableRow } from "./ui.js?v=fc4b3209318c";
+import { accessRequest, accessIdentity } from "./supabase-api.js?v=fc4b3209318c";
 
 const labels = {
   login: "Entrada confirmada", login_failed: "Entrada recusada", logout: "Saída confirmada",
   data_read: "Consulta solicitada", update_token: "Cadastro do token alterado", rotate_token: "Token substituído",
+  check_recorded: "Verificação registrada",
 };
 const tables = { mavis_meta: "Referências e manutenção", mavis_welds: "Histórico de soldas", mavis_curves: "Curvas dos sensores", mavis_maintenance: "Manutenção" };
 const inputDate = value => {
@@ -116,7 +117,7 @@ export function mountAccessPanel(identity = accessIdentity()) {
               // O token administrador foi substituído: usa a nova credencial
               // para abrir uma sessão nova, mantendo o resultado visível.
               if (result.reauthenticate) {
-                const { signInToken } = await import("./supabase-api.js?v=33c7ab4ce51d");
+                const { signInToken } = await import("./supabase-api.js?v=fc4b3209318c");
                 await signInToken(result.token);
               }
             } catch (error) { feedback.textContent = error.message; generate.disabled = false; }

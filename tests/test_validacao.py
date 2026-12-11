@@ -1,8 +1,49 @@
+from datetime import datetime, timedelta
+
+import openpyxl
 import pandas as pd
 import pytest
 
-from app import config, validacao
+from app import config, executivo, validacao
 from app.weld_store import SENSORS
+
+
+def test_lista_de_paradas_aplica_a_faixa_da_soldadora(tmp_path):
+    caminho = tmp_path / "paradas.xlsx"
+    livro = openpyxl.Workbook()
+    aba = livro.active
+    aba.append([
+        "Dt. Início (PE)", "Dt. Fim (PE)", "Equipamento (PE)", "Componente (PE)",
+        "Desc. Motivo Parada (PE)", "Desc. Un. Resp. (PE)", "Parada Esperada (PE)",
+    ])
+    inicio = datetime(2026, 1, 1)
+    for codigo in range(74, 86):
+        hora = inicio + timedelta(hours=codigo - 74)
+        aba.append([
+            hora, hora + timedelta(minutes=10), "LZG1", f"{codigo:03d} - Componente",
+            "MC-MANUTENÇÃO CORRETIVA", "ME-MANUTENÇÃO ELÉTRICA", "NAO",
+        ])
+    hora = inicio + timedelta(days=1)
+    aba.append([
+        hora, hora + timedelta(minutes=10), "LZG1", "080 - Componente",
+        "MT-MATÉRIA PRIMA", "PA-PROCESSO ANTERIOR", "NAO",
+    ])
+    livro.save(caminho)
+    livro.close()
+
+    linha, corretivas = validacao.ler_paradas(caminho)
+    assert len(linha) == 13
+    assert [hora for hora, _ in corretivas] == [
+        inicio + timedelta(hours=codigo - 74) for codigo in range(75, 85)
+    ]
+    painel = executivo.manutencao(caminho)
+    assert [item["codigo"] for item in painel["componentes"]] == [
+        f"{codigo:03d}" for codigo in range(75, 85)
+    ]
+    assert all(item["episodios"] == 1 for item in painel["componentes"])
+    assert len(painel["historico"]["episodios"]) == 11
+    assert painel["historico"]["episodios"][-1]["motivos"] == ["MT-MATÉRIA PRIMA"]
+    assert not painel["historico"]["episodios"][-1]["corretiva_eletrica"]
 
 
 def test_intervalo_de_wilson_preserva_incerteza_quando_nao_ocorre_evento():

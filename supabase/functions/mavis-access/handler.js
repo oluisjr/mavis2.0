@@ -86,6 +86,20 @@ export function createHandler({ url, secret, fetcher = fetch }) {
       const session = request.headers.get("x-mavis-session") || "";
       if (!/^[A-Za-z0-9_-]{43}$/.test(session)) return reply({ message: "Entre com seu token para continuar." }, 401);
       const hash = await digest(session);
+      if ((path === "checks" && request.method === "GET") || (path === "check" && request.method === "POST")) {
+        const params = new URL(request.url).searchParams;
+        const body = path === "check" ? await request.text() : "";
+        if (body.length > 4096) return reply({ message: "Formulário muito extenso." }, 400);
+        const payload = path === "checks" ? { dia: params.get("dia"), receita: params.get("receita") } : JSON.parse(body);
+        const response = await fetcher(`${url}/rest/v1/rpc/mavis_operation_checks`, {
+          method: "POST", headers: serverHeaders,
+          body: JSON.stringify({ p_action: path === "checks" ? "read" : "record", p_session_hash: hash,
+            p_payload: payload, p_ip: ip, p_agent: agent }),
+        });
+        if (!response.ok) throw Error("Registro de verificações indisponível.");
+        const data = await response.json();
+        return reply(data, data.status);
+      }
       if (path === "data" && request.method === "GET") {
         const { table, query } = validateQuery(new URL(request.url));
         const allowed = await rpc("authorize_read", hash, { table, query: query.toString() });

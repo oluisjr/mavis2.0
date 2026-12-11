@@ -35,7 +35,7 @@ A análise abaixo do gráfico compara a mediana dos primeiros e últimos 20% dos
 
 ## Validação de avisos e probabilidade observada
 
-O conversor incorpora o resultado retrospectivo na mesma base Parquet. Use `--paradas` para indicar outra planilha no formato do apontamento. O alvo são corretivas elétricas inesperadas nos componentes cadastrados da soldadora LZG1. Linhas contíguas são reunidas em episódios. O vínculo entre paradas e curvas usa horário. Registros com uma ligação de ativo verificada são necessários para validar uma previsão operacional.
+O conversor incorpora o resultado retrospectivo na mesma base Parquet. Use `--paradas` para indicar a lista de paradas. O alvo são as corretivas elétricas inesperadas da soldadora LZG1, nos componentes de 075 a 084. Linhas contíguas são reunidas em episódios. O vínculo entre paradas e curvas usa horário. Registros com uma ligação de ativo verificada são necessários para validar uma previsão operacional.
 
 Cada previsão retrospectiva usa a mediana dos escores de até oito soldas elegíveis nas oito horas anteriores, com mínimo de três. Cada escore usa somente soldas de horário anterior do mesmo contexto, até 48 com mínimo de 12. A regra por curva compara amplitude, P99 local e maior pico com a referência. A regra por média serve como comparação. O limiar de cada regra é o P90 dos escores em turnos sem evento no trecho inicial de 60% do calendário. Os turnos seguintes ficam reservados ao teste. Origens com a linha em parada ou com histórico insuficiente ficam fora do cálculo.
 

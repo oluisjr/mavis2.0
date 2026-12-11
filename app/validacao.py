@@ -15,7 +15,7 @@ HORIZONTE_HORAS = 8
 N_JANELA = 8
 MIN_SOLDAS = 3
 LINHA = "LZG1"
-COMPONENTES_SOLDADORA = {"074", "078", "080", "083"}
+COMPONENTES_SOLDADORA = frozenset(f"{codigo:03d}" for codigo in range(75, 85))
 METRICAS_CURVA = ("faixa90", "pico99", "pico_max")
 
 

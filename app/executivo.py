@@ -129,8 +129,11 @@ def _manutencao(caminho: Path, identificador: tuple) -> dict:
         grupo["ultimos"] = [{"inicio": e["inicio"].isoformat(), "fim": e["fim"].isoformat(),
                               "notas": e["notas"]} for e in episodios[-2:][::-1]]
         saida.append(grupo)
+    from .stop_history import historico_paradas
+
     return {"estado": "disponivel", "linha": validacao.LINHA,
-            "componentes": sorted(saida, key=lambda g: (-g["episodios"], g["codigo"]))}
+            "componentes": sorted(saida, key=lambda g: (-g["episodios"], g["codigo"])),
+            "historico": historico_paradas([caminho])}
 
 
 def manutencao(caminho: Path) -> dict:

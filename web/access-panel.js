@@ -4,6 +4,7 @@ import { accessRequest, accessIdentity } from "./supabase-api.js";
 const labels = {
   login: "Entrada confirmada", login_failed: "Entrada recusada", logout: "Saída confirmada",
   data_read: "Consulta solicitada", update_token: "Cadastro do token alterado", rotate_token: "Token substituído",
+  check_recorded: "Verificação registrada",
 };
 const tables = { mavis_meta: "Referências e manutenção", mavis_welds: "Histórico de soldas", mavis_curves: "Curvas dos sensores", mavis_maintenance: "Manutenção" };
 const inputDate = value => {

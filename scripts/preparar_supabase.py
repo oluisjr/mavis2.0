@@ -27,14 +27,16 @@ def serializar(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
-def preparar(base: Path, destino: Path, paradas: Path):
+def preparar(base: Path, destino: Path, paradas: Path, *, novas_apos=None, paradas_anteriores=()):
     destino.mkdir(parents=True, exist_ok=True)
     (destino / 'maintenance.sql').unlink(missing_ok=True)
     historico = abrir_historico(base)
     pontuacoes = validacao.pontuar(historico.resumos.reset_index(drop=True)).set_index(WELD)
     prefixo = 'insert into public.mavis_welds (weld_id,recipe_id,recorded_at,material_in,material_out,measp,points,source,thickness_in,thickness_out,width_in,width_out,means,features,score_curves,score_mean) values '
     sufixo = ' on conflict(weld_id) do update set recipe_id=excluded.recipe_id,recorded_at=excluded.recorded_at,material_in=excluded.material_in,material_out=excluded.material_out,measp=excluded.measp,points=excluded.points,source=excluded.source,thickness_in=excluded.thickness_in,thickness_out=excluded.thickness_out,width_in=excluded.width_in,width_out=excluded.width_out,means=excluded.means,features=excluded.features,score_curves=excluded.score_curves,score_mean=excluded.score_mean;'
-    lote, curvas, n, bytes_lote, total_pontos = [], [], 0, 0, 0
+    lote, curvas, n, bytes_lote = [], [], 0, 0
+    total_pontos = int(historico.resumos[COUNT].sum())
+    novos_limites = [(TIME, '>', pd.Timestamp(novas_apos).to_pydatetime())] if novas_apos else []
 
     def escrever_lote():
         nonlocal lote, curvas, n, bytes_lote
@@ -49,7 +51,7 @@ def preparar(base: Path, destino: Path, paradas: Path):
 
     for receita in sorted(historico.resumos[PROGRAM].unique()):
         dados = pq.read_table(base, columns=[WELD, POINT, *SENSORS],
-                             filters=[(RECORD, '=', 'ponto'), (PROGRAM, '=', int(receita))]).to_pandas()
+                             filters=[(RECORD, '=', 'ponto'), (PROGRAM, '=', int(receita)), *novos_limites]).to_pandas()
         for numero, grupo in dados.groupby(WELD, sort=False):
             grupo = grupo.sort_values(POINT)
             row = historico.resumos.loc[numero]
@@ -70,7 +72,6 @@ def preparar(base: Path, destino: Path, paradas: Path):
             lote.append(item)
             curvas.append(item_curva)
             bytes_lote += len(item) + len(item_curva)
-            total_pontos += len(grupo)
         print('Receita',int(receita),'preparada',flush=True)
     escrever_lote()
     receitas = []
@@ -85,8 +86,12 @@ def preparar(base: Path, destino: Path, paradas: Path):
                 'sensor_order':list(SENSORS),'scales':config.FATORES_ESCALA,
                 'sensores':[{'id':s,'nome':config.NOMES_SENSORES[s].rsplit(' (',1)[0],'unidade':units[s],'cor':config.CORES[s]}
                             for s in SENSORS if s not in config.SENSORES_INDISPONIVEIS]}
+    manutencao = executivo.manutencao(paradas)
+    if paradas_anteriores:
+        from app.stop_history import historico_paradas
+        manutencao['historico'] = historico_paradas([*paradas_anteriores, paradas])
     metadados = {'catalogo':catalogo,'validacao':historico.validacao or {'estado':'sem_registros'},
-                 'manutencao':executivo.manutencao(paradas),
+                 'manutencao':manutencao,
                  'dataset':{'sha256':hashlib.sha256(base.read_bytes()).hexdigest(),'welds':len(historico.resumos),
                             'points':total_pontos,'encoding':'mavis-f64-zlib-v1'}}
     sql = 'insert into public.mavis_meta(key,value) values '+','.join('('+literal(k)+','+literal(serializar(v))+')' for k,v in metadados.items())+' on conflict(key) do update set value=excluded.value;'
@@ -113,5 +118,9 @@ if __name__ == '__main__':
     p.add_argument('--base',type=Path,required=True)
     p.add_argument('--saida',type=Path,required=True)
     p.add_argument('--paradas',type=Path,required=True)
+    p.add_argument('--paradas-anteriores', type=Path, action='append', default=[],
+                   help='Complementa o histórico de paradas. A validação usa a lista principal.')
+    p.add_argument('--novas-apos', help='Gera lotes de curvas posteriores ao horário já consolidado no Supabase.')
     args=p.parse_args()
-    preparar(args.base,args.saida,args.paradas)
+    preparar(args.base,args.saida,args.paradas,
+             novas_apos=args.novas_apos,paradas_anteriores=args.paradas_anteriores)

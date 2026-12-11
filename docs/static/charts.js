@@ -112,7 +112,7 @@ export function ampliarTrecho(grafico, trecho, ultimoPonto) {
     "yaxis.autorange": true,
   });
 }
-import { showTime } from "./ui.js?v=33c7ab4ce51d";
+import { showTime } from "./ui.js?v=fc4b3209318c";
 
 
 export function sequencia(grafico, serie, sensor, chave) {

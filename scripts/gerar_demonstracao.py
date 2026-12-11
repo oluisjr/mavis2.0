@@ -63,7 +63,7 @@ def gerar(destino: Path):
         aba.append(['Dt. Início (PE)', 'Dt. Fim (PE)', 'Equipamento (PE)', 'Componente (PE)',
                     'Desc. Motivo Parada (PE)', 'Desc. Un. Resp. (PE)', 'Parada Esperada (PE)', 'Observação (PE)'])
         tipos = [('080', 'Unidade de soldagem', 'Evento simulado: oscilação no circuito de potência.'),
-                 ('074', 'Centralização', 'Evento simulado: ajuste do sensor de posição.'),
+                 ('075', 'Clamp de entrada da máquina de solda', 'Evento simulado: ajuste do sensor de posição.'),
                  ('078', 'Carro da máquina', 'Evento simulado: inspeção do acionamento.'),
                  ('083', 'Refrigeração', 'Evento simulado: falha no chiller do retificador.')]
         for j in range(11):

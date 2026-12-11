@@ -18,7 +18,9 @@ def publish(destination: Path, url: str, key: str):
         shutil.rmtree(destination / 'data')
     for folder in ('static', 'assets'):
         (destination / folder).mkdir(exist_ok=True)
-    names = ('dashboard.js', 'liquid.css', 'charts.js', 'comparisons.js', 'recipe-panel.js', 'operator-insights.js', 'access-panel.js', 'ui.js', 'supabase-api.js', 'supabase-analytics.js')
+    names = ('dashboard.js', 'liquid.css', 'charts.js', 'comparisons.js', 'recipe-panel.js',
+             'operator-insights.js', 'access-panel.js', 'ui.js', 'supabase-api.js',
+             'supabase-analytics.js', 'manager.js', 'manager-analytics.js', 'manager-history.js')
     site_url='https://oluisjr.github.io/mavis2.0/docs/'
     settings={'url':url,'key':key,'siteUrl':site_url,'accessMode':'tokens'}
     version = hashlib.sha256(b''.join((config.BASE_DIR / 'web' / name).read_bytes() for name in names) + (config.BASE_DIR / 'web/vendor/supabase.js').read_bytes() + json.dumps(settings).encode()).hexdigest()[:12]

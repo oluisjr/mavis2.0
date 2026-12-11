@@ -119,8 +119,14 @@ export function weldRecord(row) {
     largura_saida: row.width_out,
   };
 }
+const geometryFields = ["thickness_in", "thickness_out", "width_in", "width_out"];
+export function weldGeometry(row) {
+  return geometryFields.every(key => Number.isFinite(row[key]))
+    ? geometryFields.map(key => row[key]).join("|")
+    : null;
+}
 export function comparable(rows, target) {
-  return rows.filter(
+  const compatible = rows.filter(
     (r) =>
       r.points > 0 &&
       r.recorded_at < target.recorded_at &&
@@ -129,6 +135,10 @@ export function comparable(rows, target) {
       r.material_out === target.material_out &&
       r.measp === target.measp,
   );
+  const geometry = weldGeometry(target);
+  const identical = geometry ? compatible.filter(row => weldGeometry(row) === geometry) : [];
+  // Mantém um mínimo de histórico antes de restringir a referência às dimensões exatas.
+  return identical.length >= 30 ? identical : compatible;
 }
 const feature = (row, id, catalog, field) =>
   row.features[catalog.sensor_order.indexOf(id)]?.[field] ?? null;
