@@ -8,6 +8,7 @@ import {
   recipeOverview,
   buildForecast,
 } from "../web/supabase-analytics.js";
+import { historicalSignals, historyPeriods } from "../web/manager-analytics.js";
 const catalog = {
   sensor_order: ["CORRENTE"],
   scales: { CORRENTE: 10 },
@@ -50,6 +51,21 @@ test("reference excludes future, different materials and same timestamp", () => 
     comparable(rows, target).map((r) => r.weld_id),
     [1],
   );
+});
+test("manager and weld curves prefer matching dimensions with enough history", () => {
+  const same = Array.from({ length: 30 }, (_, i) => row(i + 1));
+  const wider = row(31, 300, { width_in: 1500 });
+  const target = row(32, 110, { recorded_at: "2025-01-03T10:00:00" });
+  const rows = [...same, wider, target];
+  assert.deepEqual(comparable(rows, target), same);
+  assert.equal(comparable(rows.slice(1), target).length, 30);
+  const samples = historicalSignals(rows, catalog.sensor_order, catalog.sensores);
+  const last = samples.at(-1).signals.CORRENTE;
+  assert.deepEqual(last, { value: 11, low: 10, high: 10, outside: true });
+  const days = historyPeriods(samples, "day", catalog.sensores);
+  assert.equal(days[1].date, "2025-01-02");
+  assert.equal(days[1].signals.CORRENTE.value, null);
+  assert.equal(days[2].signals.CORRENTE.value, 11);
 });
 test("calendar retains missing days and does not create zero measurements", () => {
   const result = periodHistory(
