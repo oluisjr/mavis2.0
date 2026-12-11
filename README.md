@@ -33,6 +33,14 @@ O conversor reúne os TXT e os Parquets anteriores por receita. Quando disponív
 
 A análise abaixo do gráfico compara a mediana dos primeiros e últimos 20% dos valores válidos. O IC95% em unidades de engenharia é estimado por 500 reamostragens em blocos, quando cada ponta tem ao menos quatro registros. A triagem sinaliza aumento acima de um passo da leitura bruta e de 5% quando há base percentual e o intervalo aponta aumento. Picos isolados e tendências inconclusivas têm mensagens próprias. O perfil recebe um aviso se um trecho contínuo fora da faixa cobre pelo menos metade dos pontos válidos. O índice do ponto indica posição registrada no ciclo. As escalas dos sensores ficam em `app/config.py`.
 
+## Períodos na visão da operação
+
+Os botões 7, 30 e 90 dias, todo o histórico e o período personalizado definem o intervalo inclusivo mostrado na visão. O histórico, o resumo, a comparação dos sensores e o gráfico de paradas usam esse mesmo intervalo. O tempo de cada parada é limitado às datas selecionadas e não é filtrado por receita.
+
+A análise por solda usa até as 30 soldas mais recentes da receita e dos filtros de materiais **dentro** do intervalo, com pelo menos oito leituras válidas para comparar as pontas. A comparação dos sensores divide as leituras válidas do intervalo em duas metades cronológicas e exige quatro leituras em cada metade. São análises descritivas; contextos de materiais, dimensões ou MeasP distintos são sinalizados, pois podem alterar a interpretação. Não são um diagnóstico de falha.
+
+Curvas individuais são exibidas apenas para soldas do intervalo. A referência histórica de uma curva pode usar soldas anteriores ao intervalo, sempre identificada como referência; ela não é misturada às curvas exibidas no recorte. Caso não haja dados suficientes, a tela informa a quantidade disponível.
+
 ## Validação de avisos e probabilidade observada
 
 O conversor incorpora o resultado retrospectivo na mesma base Parquet. Use `--paradas` para indicar a lista de paradas. O alvo são as corretivas elétricas inesperadas da soldadora LZG1, nos componentes de 075 a 084. Linhas contíguas são reunidas em episódios. O vínculo entre paradas e curvas usa horário. Registros com uma ligação de ativo verificada são necessários para validar uma previsão operacional.

@@ -25,3 +25,39 @@ test('histórico mantém todos os pontos e dispensa a cópia pesada do rangeslid
   assert.match(plot.traces[2].hovertemplate, /kA/);
   delete globalThis.Plotly;
 });
+
+test('análise usa o período selecionado e até as 30 soldas mais recentes da receita', async () => {
+  const {trendReadings, dateShift} = await import('../web/manager-analytics.js');
+  const sensor = {id:'CORRENTE', nome:'Corrente', unidade:'kA'};
+  const cat = {sensor_order:['CORRENTE'], scales:{CORRENTE:100}};
+  const rows = Array.from({length:100}, (_, i) => ({weld_id:i+1, recipe_id:580,
+    recorded_at:dateShift('2026-01-01',i)+'T12:00:00', points:3, material_in:i<2?3:7,
+    material_out:i<2?1:7, measp:3, means:[i], thickness_in:1, thickness_out:1, width_in:1, width_out:1}));
+  const result = days => trendReadings(rows, [dateShift('2026-04-10', -days+1), '2026-04-11'], cat, [sensor]).CORRENTE;
+  assert.equal(result(7).total, 7); assert.equal(result(7).recentCount, 7); assert.equal(result(7).perWeld, null);
+  assert.equal(result(30).total, 30); assert.deepEqual(result(30).ids, Array.from({length:30},(_,i)=>i+71));
+  assert.equal(result(90).total, 90); assert.equal(result(90).recentCount,30); assert.equal(result(90).global.before,45);
+  const all=trendReadings(rows,['2026-01-01','2026-04-11'],cat,[sensor]).CORRENTE;
+  assert.equal(all.total,100);assert.equal(all.contexts,2);assert.equal(all.recentContexts,1);
+  assert.equal(all.global.inicial,24.5);assert.equal(all.global.final,74.5);
+  const empty=trendReadings(rows,['2025-01-01','2025-01-02'],cat,[sensor]).CORRENTE;
+  assert.equal(empty.total,0);assert.equal(empty.global,null);
+});
+
+test('agrupamento mensal não incorpora soldas de fora do intervalo', async () => {
+  let plot;globalThis.Plotly={react:async (_n,t,l)=>{plot={t,l};}};
+  const node={removeAllListeners(){},on(){},setAttribute(){}};
+  const rows=[point('2026-12-01',false),point('2026-12-15',true),point('2026-12-20',true)];
+  rows[0].signals.CORRENTE.value=999;rows[1].signals.CORRENTE.value=10;rows[2].signals.CORRENTE.value=20;
+  await drawHistory(node,rows,[{id:'CORRENTE',nome:'Corrente',unidade:'kA',cor:'#256ec4'}],null,['2026-12-10','2026-12-21'],'month',[],()=>{});
+  assert.deepEqual(plot.t[2].y,[15]);assert.deepEqual(plot.t[2].x,['2026-12-10']);
+  assert.deepEqual(plot.l.xaxis.range,['2026-12-10','2026-12-21']);delete globalThis.Plotly;
+});
+
+test('paradas são recortadas nos limites do período sem contar horas fora dele', async () => {
+  const {periodStops}=await import('../web/manager-analytics.js');
+  const stops=[{codigo:'080',nome:'solda',inicio:'2026-01-01T23:00:00',fim:'2026-01-02T02:00:00'},
+    {codigo:'080',nome:'solda',inicio:'2026-01-03T10:00:00',fim:'2026-01-03T11:00:00'}];
+  const x=periodStops(stops,['2026-01-02','2026-01-03']);
+  assert.equal(x.episodes.length,1);assert.equal(x.minutes,120);assert.equal(x.groups[0].minutos,120);
+});

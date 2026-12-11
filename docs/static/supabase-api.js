@@ -1,4 +1,4 @@
-import { createClient } from "./vendor/supabase.js?v=440c51133205";
+import { createClient } from "./vendor/supabase.js?v=655cb6b60bc3";
 import {
   buildPanel,
   buildMap,
@@ -6,7 +6,7 @@ import {
   decodeCurve,
   comparable,
   recipeOverview,
-} from "./supabase-analytics.js?v=440c51133205";
+} from "./supabase-analytics.js?v=655cb6b60bc3";
 const config = globalThis.MAVIS_SUPABASE;
 const endpoint = `${config.url}/functions/v1/mavis-access`;
 const storageKey = "mavis-token-session-v1";
@@ -245,7 +245,7 @@ export async function supabaseApi(path, options = {}) {
     if (!cat.sensores.some((s) => s.id === sensor))
       throw new Error("Sensor inválido.");
     const rows = await recipeRows(target.recipe_id);
-    const { mapPlan } = await import("./supabase-analytics.js?v=440c51133205");
+    const { mapPlan } = await import("./supabase-analytics.js?v=655cb6b60bc3");
     const plan = mapPlan(rows, target, sensor, cat),
       decoded = await curves(plan.needed);
     return buildMap(rows, target, sensor, cat, decoded);
@@ -253,7 +253,7 @@ export async function supabaseApi(path, options = {}) {
   throw new Error("Consulta não disponível no MAVIS.");
 }
 export async function historyRecords(params) {
-  const { weldRecord } = await import("./supabase-analytics.js?v=440c51133205");
+  const { weldRecord } = await import("./supabase-analytics.js?v=655cb6b60bc3");
   return filtered(await recipeRows(Number(params.get("receita"))), params)
     .slice()
     .reverse()

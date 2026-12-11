@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#eef4f5" />
     <title>MAVIS · Inteligência da soldagem</title>
     <link rel="icon" href="./assets/mavis.png" />
-    <link rel="stylesheet" href="./static/liquid.css?v=440c51133205" />
+    <link rel="stylesheet" href="./static/liquid.css?v=655cb6b60bc3" />
     <script defer src="./assets/plotly.js"></script>
-    <script src="./supabase-config.js?v=440c51133205"></script>
-    <script type="module" src="./static/dashboard.js?v=440c51133205"></script>
+    <script src="./supabase-config.js?v=655cb6b60bc3"></script>
+    <script type="module" src="./static/dashboard.js?v=655cb6b60bc3"></script>
   </head>
   <body>
     <a class="skip" href="#principal">Ir ao conteúdo</a>
@@ -191,7 +191,7 @@
           </div>
           <div class="manager-grid manager-halves">
             <article class="manager-card">
-              <header><div><h2>O que mudou nos sensores</h2><p>Últimos 7 dias × 7 dias anteriores · contexto comparável</p></div><button class="manager-link" type="button" data-action="evidence">Ver análise estatística →</button></header>
+              <header><div><h2>O que mudou nos sensores</h2><p id="mg-comparison-scope">Período selecionado</p></div><button class="manager-link" type="button" data-action="evidence">Ver análise estatística →</button></header>
               <div id="mg-comparison"></div>
             </article>
             <article class="manager-card" id="mg-maintenance">

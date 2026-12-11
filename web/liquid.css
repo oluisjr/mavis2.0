@@ -1776,7 +1776,7 @@ body.is-locked {display:flex;flex-direction:column;min-height:100svh;}
 .manager-halves { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .manager-legend { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; font-size: 10px; color: var(--manager-muted); }
 .manager-history-grid { display: grid; grid-template-columns: 96px minmax(0,1fr) 84px; align-items: start; }
-#mg-sensor-keys, #mg-sensor-values { display: grid; gap: 4px; grid-template-rows: repeat(4, 53px); padding-top: 3px; }
+#mg-sensor-keys, #mg-sensor-values { display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); box-sizing: border-box; height: 243px; padding-top: 4px; }
 #mg-sensor-keys > button { border: 0; text-align: left; background: none; padding: 4px 6px; font-size: 11px; line-height: 1.15; font-weight: 660; }
 #mg-sensor-keys > button[aria-pressed=true] { background: #e8edf9; border-radius: 8px; }
 .manager-dot { display: inline-block; border-radius: 50%; width: 8px; height: 8px; margin-right: 4px; vertical-align: 1px; }

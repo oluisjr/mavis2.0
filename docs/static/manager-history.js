@@ -1,8 +1,11 @@
-import { showDate } from "./ui.js?v=440c51133205";
-import { historyPeriods } from "./manager-analytics.js?v=440c51133205";
+import { showDate } from "./ui.js?v=655cb6b60bc3";
+import { historyPeriods } from "./manager-analytics.js?v=655cb6b60bc3";
 
 export async function drawHistory(node, points, sensors, focus, range, mode, stops, select) {
-  const periods = historyPeriods(points, mode, sensors);
+  // Agregar somente as soldas do período evita incluir o restante do mês.
+  const within = points.filter(p => p.row.recorded_at.slice(0,10) >= range[0] && p.row.recorded_at.slice(0,10) < range[1]);
+  const periods = historyPeriods(within, mode, sensors);
+  if (mode === "month" && periods.length && periods[0].date < range[0]) periods[0].date = range[0];
   const traces = [], shapes = [];
   const labels = {weld:"Média da solda", day:"Média diária", month:"Média mensal"};
   const x = periods.map(p => p.date);

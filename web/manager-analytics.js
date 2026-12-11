@@ -1,4 +1,4 @@
-import { compare, comparable, finite, quantile, weldGeometry } from "./supabase-analytics.js";
+import { compare, finite, quantile, weldGeometry } from "./supabase-analytics.js";
 
 export const sensorColors = {
   CORRENTE: "#256ec4",
@@ -96,39 +96,51 @@ export function historyPeriods(points, mode, sensors) {
   return output;
 }
 
-export function trendReadings(rows, target, focus, catalog, sensors) {
-  if (!target) return {};
-  const previous = comparable(rows, target);
-  const through = [...previous, target];
-  const geometry = weldGeometry(target);
-  const exact = Boolean(geometry && previous.length >= 30 && previous.every(row => weldGeometry(row) === geometry));
+/** Análise descritiva das soldas no intervalo [início, fim), com até 30 mais recentes. */
+export function trendReadings(rows, range, catalog, sensors) {
+  const [start, end] = range;
+  const included = rows.filter(row => dayOf(row) >= start && dayOf(row) < end)
+    .slice().sort((a, b) => a.recorded_at.localeCompare(b.recorded_at) || a.weld_id - b.weld_id);
+  const recent = included.slice(-30);
+  const contexts = new Set(included.map(row => [row.material_in, row.material_out, row.measp, weldGeometry(row)].join('|'))).size;
+  const recentContexts = new Set(recent.map(row => [row.material_in, row.material_out, row.measp, weldGeometry(row)].join('|'))).size;
   return Object.fromEntries(sensors.map(sensor => {
-    const id = sensor.id;
-    const scale = catalog.scales[id];
-    const index = catalog.sensor_order.indexOf(id);
-    const recent = through.slice(-31);
-    const days = new Map();
-    const begin = dateShift(focus, -13);
-    for (const row of through) {
-      const day = dayOf(row);
-      const value = row.means[index];
-      if (day < begin || day > focus || !Number.isFinite(value)) continue;
-      if (!days.has(day)) days.set(day, []);
-      days.get(day).push(value);
+    const scale = catalog.scales[sensor.id];
+    const index = catalog.sensor_order.indexOf(sensor.id);
+    const values = finite(included.map(row => row.means[index]));
+    const split = Math.floor(values.length / 2);
+    const first = values.slice(0, split), last = values.slice(split);
+    let global = null;
+    // Mínimo explícito: quatro leituras em cada metade, sem preencher dias vazios.
+    if (first.length >= 4 && last.length >= 4) {
+      const inicial = average(first), final = average(last), delta = final - inicial;
+      global = {inicial, final, delta, before:first.length, after:last.length,
+        percentual:Math.abs(inicial) >= 1 / scale ? 100 * delta / Math.abs(inicial) : null,
+        direcao:Math.abs(delta) <= 1 / scale ? 'estavel' : delta > 0 ? 'alta' : 'queda'};
     }
-    const split = dateShift(focus, -6);
-    const before = [], after = [];
-    for (const [day, values] of days) (day < split ? before : after).push(average(values));
-    const inicial = average(before), final = average(after);
-    const global = before.length >= 3 && after.length >= 3 ? {
-      inicial, final, before: before.length, after: after.length,
-      delta: final - inicial,
-      percentual: Math.abs(inicial) >= 1 / scale ? 100 * (final - inicial) / Math.abs(inicial) : null,
-      direcao: Math.abs(final - inicial) <= 1 / scale ? "estavel" : final > inicial ? "alta" : "queda",
-    } : null;
-    const perWeld = compare(recent.map(row => row.means[index]), scale, {minimum: 13, means: true, perWeld: true});
-    return [id, {global, perWeld, exact, ids: recent.map(row => row.weld_id)}];
+    const valuesRecent = recent.map(row => row.means[index]);
+    const perWeld = compare(valuesRecent, scale, {minimum:8, means:true, perWeld:true});
+    return [sensor.id, {global, perWeld, ids:recent.map(row => row.weld_id),
+      recentCount:recent.length, recentValid:finite(valuesRecent).length, total:included.length,
+      valid:values.length, contexts, recentContexts, range:[start,end]}];
   }));
+}
+
+/** Agrupa o tempo de paradas dentro do intervalo, inclusive episódios que atravessam limites. */
+export function periodStops(stops, [start, end]) {
+  const parse = v => Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(v) ? v : v + 'Z');
+  const from = parse(start + 'T00:00:00'), to = parse(end + 'T00:00:00');
+  const groups = new Map(), episodes = [];
+  for (const stop of stops) {
+    const begin = parse(stop.inicio), finish = parse(stop.fim);
+    const minutes = (Math.min(finish, to) - Math.max(begin, from)) / 60000;
+    if (!(minutes > 0)) continue;
+    episodes.push({...stop, minutos_periodo:minutes});
+    const group = groups.get(stop.codigo) ?? {codigo:stop.codigo, nome:stop.nome, minutos:0, episodios:0};
+    group.minutos += minutes; group.episodios++; groups.set(stop.codigo, group);
+  }
+  return {episodes, groups:[...groups.values()].sort((a,b) => b.minutos - a.minutos),
+    minutes:episodes.reduce((sum, stop) => sum + stop.minutos_periodo, 0)};
 }
 
 /** Intervalo com início inclusivo e fim exclusivo, como usado pelo histórico. */

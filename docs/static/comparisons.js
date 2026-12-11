@@ -1,4 +1,4 @@
-import { componentHealth } from "./operator-insights.js?v=440c51133205";
+import { componentHealth } from "./operator-insights.js?v=655cb6b60bc3";
 const config = { responsive: true, displaylogo: false, displayModeBar: false };
 const number = (value) =>
   new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(value);
