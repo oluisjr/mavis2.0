@@ -1,4 +1,4 @@
-import { compare, comparable, finite, quantile, weldGeometry } from "./supabase-analytics.js?v=bd26b8a2a8ce";
+import { compare, comparable, finite, quantile, weldGeometry } from "./supabase-analytics.js?v=440c51133205";
 
 export const sensorColors = {
   CORRENTE: "#256ec4",
@@ -129,4 +129,12 @@ export function trendReadings(rows, target, focus, catalog, sensors) {
     const perWeld = compare(recent.map(row => row.means[index]), scale, {minimum: 13, means: true, perWeld: true});
     return [id, {global, perWeld, exact, ids: recent.map(row => row.weld_id)}];
   }));
+}
+
+/** Intervalo com início inclusivo e fim exclusivo, como usado pelo histórico. */
+export function periodSummary(points, start, end) {
+  const included = points.filter(p => dayOf(p.row) >= start && dayOf(p.row) < end);
+  const evaluated = included.filter(p => Object.values(p.signals).some(signal => signal.outside != null));
+  return {total: included.length, withCurve: included.filter(p => p.row.points > 0).length,
+    evaluated: evaluated.length, outside: evaluated.filter(p => Object.values(p.signals).some(signal => signal.outside)).length};
 }

@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#eef4f5" />
     <title>MAVIS · Inteligência da soldagem</title>
     <link rel="icon" href="./assets/mavis.png" />
-    <link rel="stylesheet" href="./static/liquid.css?v=bd26b8a2a8ce" />
+    <link rel="stylesheet" href="./static/liquid.css?v=440c51133205" />
     <script defer src="./assets/plotly.js"></script>
-    <script src="./supabase-config.js?v=bd26b8a2a8ce"></script>
-    <script type="module" src="./static/dashboard.js?v=bd26b8a2a8ce"></script>
+    <script src="./supabase-config.js?v=440c51133205"></script>
+    <script type="module" src="./static/dashboard.js?v=440c51133205"></script>
   </head>
   <body>
     <a class="skip" href="#principal">Ir ao conteúdo</a>
@@ -146,10 +146,10 @@
           <p id="mg-status" class="manager-message" role="status" hidden></p>
           <p class="manager-scope" id="mg-day-scope">Resumo do dia em foco</p>
           <div class="manager-kpis">
-            <article class="manager-card"><span class="kpi-icon mint" aria-hidden="true">◇</span><div><h2>Soldas do dia</h2><strong id="mg-count">—</strong><small id="mg-coverage"></small></div></article>
+            <article class="manager-card"><span class="kpi-icon mint" aria-hidden="true">◇</span><div><h2>Soldas no período</h2><strong id="mg-count">—</strong><small id="mg-coverage"></small></div></article>
             <article class="manager-card"><span class="kpi-icon amber" aria-hidden="true">△</span><div><h2>Soldas com desvio</h2><strong id="mg-outliers">—</strong><button class="manager-link" type="button" data-action="day">Ver soldas da data →</button></div></article>
             <article class="manager-card"><span class="kpi-icon mint" aria-hidden="true">∿</span><div><h2>Condição dos sinais</h2><strong id="mg-condition">—</strong><small id="mg-condition-state"></small></div><meter id="mg-meter" min="0" max="100" value="0" hidden aria-label="Condição dos sinais"></meter></article>
-            <article class="manager-card"><span class="kpi-icon rose" aria-hidden="true">▤</span><div><h2>Verificações pendentes</h2><strong id="mg-pending">—</strong><small id="mg-completed"></small></div></article>
+            <article class="manager-card"><span class="kpi-icon rose" aria-hidden="true">▤</span><div><h2>Verificações do dia em foco</h2><strong id="mg-pending">—</strong><small id="mg-completed"></small></div></article>
           </div>
           <article class="manager-card manager-analysis" id="mg-analysis">
             <header><h2>Análise do MAVIS</h2><span id="mg-analysis-sensor" class="manager-sensor-chip"></span><button class="manager-link" data-action="evidence" type="button">Ver evidências →</button></header>
@@ -166,11 +166,16 @@
                   <button type="button" data-view="weld">Por solda</button><button type="button" data-view="day">Dia</button><button type="button" data-view="month">Mês</button>
                 </div>
               </header>
-              <div class="manager-legend"><span>━ Média</span><span>▪ Faixa habitual</span><span>● Desvio</span><span>┆ Parada</span></div>
+              <div class="manager-legend"><span>Média à direita: solda em foco</span><span>━ Média</span><span>▪ Faixa habitual</span><span>● Desvio</span><span>┆ Parada</span></div>
               <div class="manager-history-grid">
                 <div id="mg-sensor-keys"></div>
                 <div id="mg-history-plot" aria-label="Histórico dos quatro sensores"></div>
                 <div id="mg-sensor-values"></div>
+              </div>
+              <div class="manager-range-controls" aria-label="Ajustar o período do histórico">
+                <label>Início <input id="mg-range-start" type="range" min="0" max="0" value="0" aria-label="Início do período"></label>
+                <label>Fim <input id="mg-range-end" type="range" min="0" max="0" value="0" aria-label="Fim do período"></label>
+                <span id="mg-range-label" aria-live="polite"></span>
               </div>
               <div class="manager-context"><span id="mg-history-context"></span><button class="manager-link" type="button" data-action="day">Ver soldas da data →</button></div>
             </article>
@@ -196,7 +201,10 @@
           </div>
           <div class="manager-card manager-explore" id="mg-explore">
             <h2>Explorar a solda em foco</h2>
-            <label>Sensor <select id="mg-sensor"></select></label><label>Solda <select id="mg-weld"></select></label>
+            <label>Sensor <select id="mg-sensor"></select></label><label>Solda em foco <select id="mg-weld"></select></label>
+            <label>De <input type="date" id="mg-explore-start"></label><label>Até <input type="date" id="mg-explore-end"></label>
+            <button type="button" data-action="choose-welds">Selecionar soldas para comparar</button>
+            <span id="mg-compare-selection" role="status">Nenhuma solda selecionada para comparação.</span>
             <button class="manager-link" type="button" data-action="recipe-pattern" aria-haspopup="dialog">Padrão da receita →</button>
           </div>
           <div class="manager-grid manager-halves">
@@ -210,6 +218,11 @@
               <div class="manager-context"><span id="mg-profile-note"></span><button class="manager-link" type="button" data-action="record">Abrir registro completo →</button></div>
             </article>
           </div>
+          <article class="manager-card" id="mg-compare-card" hidden>
+            <header><div><h2>Comparação de soldas selecionadas</h2><p id="mg-compare-scope"></p></div></header>
+            <div id="mg-compare-plot" aria-label="Curvas das soldas selecionadas"></div>
+            <p>As curvas mostram leituras individuais; diferenças de material e dimensões podem afetar a comparação.</p>
+          </article>
           <footer class="manager-footer">MAVIS · Monitoramento, análise e visualização da soldagem</footer>
           <dialog id="mg-dialog" class="manager-dialog">
             <div class="manager-dialog-head"><h2 id="mg-dialog-title"></h2><form method="dialog"><button aria-label="Fechar" type="submit">×</button></form></div>

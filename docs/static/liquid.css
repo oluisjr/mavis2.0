@@ -1855,3 +1855,14 @@ body.is-locked {display:flex;flex-direction:column;min-height:100svh;}
 #mg-profile .modebar, #mg-map-plot .modebar { background:transparent!important; }
 #mg-condition-state[data-tone=critical] { color:#a62d30; }
 #mg-condition-state[data-tone=watch], #mg-condition-state[data-tone=warning] { color:#895512; }
+
+.manager-range-controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin: 3px 0 8px; font-size:11px; color:var(--manager-muted); }
+.manager-range-controls label { display:flex; align-items:center; gap:5px; flex:1 1 140px; }
+.manager-range-controls input { width:100%; min-width:80px; accent-color:#138779; }
+.manager-range-controls span { white-space:nowrap; }
+#mg-sensor-values strong { font-size:13px; white-space:nowrap; }
+.manager-multi-weld { width:100%; max-height:300px; overflow:auto; border:1px solid var(--manager-line); border-radius:8px; padding:6px; }
+.manager-dialog .manager-weld-choice { display:flex; align-items:center; gap:8px; margin:0; padding:5px; }
+.manager-weld-choice input { flex:none; }
+#mg-compare-plot { min-height:320px; }
+#mg-compare-selection { font-size:11px; color:var(--manager-muted); }

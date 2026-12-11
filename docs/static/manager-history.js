@@ -1,5 +1,5 @@
-import { showDate } from "./ui.js?v=bd26b8a2a8ce";
-import { historyPeriods } from "./manager-analytics.js?v=bd26b8a2a8ce";
+import { showDate } from "./ui.js?v=440c51133205";
+import { historyPeriods } from "./manager-analytics.js?v=440c51133205";
 
 export async function drawHistory(node, points, sensors, focus, range, mode, stops, select) {
   const periods = historyPeriods(points, mode, sensors);
@@ -13,7 +13,6 @@ export async function drawHistory(node, points, sensors, focus, range, mode, sto
     paper_bgcolor: "transparent", plot_bgcolor: "transparent", separators: ",.",
     hovermode: "closest", dragmode: "zoom",
     xaxis: {type:"date", anchor:"y" + sensors.length, range, nticks:5, tickformat:"%d/%m/%y", gridcolor:"#e6edf3",
-      rangeslider:{visible:true, thickness:.09, bgcolor:"#edf4fa", bordercolor:"#d8e2ed", borderwidth:1},
       showspikes:true, spikemode:"across", spikesnap:"cursor"},
   };
   sensors.forEach((sensor, i) => {

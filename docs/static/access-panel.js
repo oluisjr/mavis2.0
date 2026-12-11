@@ -1,5 +1,5 @@
-import { element, tableRow } from "./ui.js?v=bd26b8a2a8ce";
-import { accessRequest, accessIdentity } from "./supabase-api.js?v=bd26b8a2a8ce";
+import { element, tableRow } from "./ui.js?v=440c51133205";
+import { accessRequest, accessIdentity } from "./supabase-api.js?v=440c51133205";
 
 const labels = {
   login: "Entrada confirmada", login_failed: "Entrada recusada", logout: "Saída confirmada",
@@ -117,7 +117,7 @@ export function mountAccessPanel(identity = accessIdentity()) {
               // O token administrador foi substituído: usa a nova credencial
               // para abrir uma sessão nova, mantendo o resultado visível.
               if (result.reauthenticate) {
-                const { signInToken } = await import("./supabase-api.js?v=bd26b8a2a8ce");
+                const { signInToken } = await import("./supabase-api.js?v=440c51133205");
                 await signInToken(result.token);
               }
             } catch (error) { feedback.textContent = error.message; generate.disabled = false; }

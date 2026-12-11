@@ -42,11 +42,11 @@ export function feedback(id, text = "") {
 
 export async function api(path, options = {}) {
   if (globalThis.MAVIS_SUPABASE) {
-    const { supabaseApi } = await import("./supabase-api.js?v=bd26b8a2a8ce");
+    const { supabaseApi } = await import("./supabase-api.js?v=440c51133205");
     return supabaseApi(path, options);
   }
   if (globalThis.MAVIS_STATIC) {
-    const { staticApi } = await import("./pages-api.js?v=bd26b8a2a8ce");
+    const { staticApi } = await import("./pages-api.js?v=440c51133205");
     return staticApi(path, options);
   }
   const response = await fetch(`/api/${path}`, {

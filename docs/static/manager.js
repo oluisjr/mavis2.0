@@ -1,10 +1,10 @@
-import { $, element, tableRow, fmt, count, showTime, showDate, leitura, api } from "./ui.js?v=bd26b8a2a8ce";
-import { accessRequest, recipeRows, refreshData } from "./supabase-api.js?v=bd26b8a2a8ce";
-import { recipePattern } from "./supabase-analytics.js?v=bd26b8a2a8ce";
-import { mapaCurvas, perfil } from "./charts.js?v=bd26b8a2a8ce";
-import { equipmentHealth, simpleChange } from "./operator-insights.js?v=bd26b8a2a8ce";
-import { byMaterial, dateShift, dayOf, historicalSignals, sensorColors, trendReadings } from "./manager-analytics.js?v=bd26b8a2a8ce";
-import { drawHistory, drawRelief } from "./manager-history.js?v=bd26b8a2a8ce";
+import { $, element, tableRow, fmt, count, showTime, showDate, leitura, api } from "./ui.js?v=440c51133205";
+import { accessRequest, recipeRows, refreshData } from "./supabase-api.js?v=440c51133205";
+import { recipePattern } from "./supabase-analytics.js?v=440c51133205";
+import { mapaCurvas, perfil } from "./charts.js?v=440c51133205";
+import { equipmentHealth, simpleChange } from "./operator-insights.js?v=440c51133205";
+import { byMaterial, dateShift, dayOf, historicalSignals, periodSummary, sensorColors, trendReadings } from "./manager-analytics.js?v=440c51133205";
+import { drawHistory, drawRelief } from "./manager-history.js?v=440c51133205";
 
 const colorDot = sensor => {
   const dot = element("i", "manager-dot");
@@ -97,6 +97,8 @@ export function mountManager(catalog, session, {openRecord}) {
   let stopData = {}, saved = [], checksReady = false, actions = [], sensorId = sensors[0].id, requestedWeld = null;
   let focus = initial.fim, rangeMode = "all", mode = "day", mapMode = "3d", customRange = null;
   let disposed = false, revision = 0, mapRevision = 0, request, mapRequest, expanded = false;
+  let comparisonIds = [], comparisonPanels = [], comparisonRevision = 0, comparisonRequest;
+  let exploreStart = focus, exploreEnd = focus;
   const handlers = new AbortController();
   const listen = (node, event, fn) => node.addEventListener(event, fn, {signal:handlers.signal});
   const isCurrent = n => !disposed && n === revision;
@@ -158,21 +160,43 @@ export function mountManager(catalog, session, {openRecord}) {
       const node = element("div");
       const status = element("span", "manager-status", condition?.label ?? "Sem avaliação");
       status.dataset.tone = condition?.tone ?? "unknown";
-      node.append(element("strong", null, fmt(item?.media)), document.createElement("br"), status);
+      const mean = element("strong", null, leitura(item?.media, sensor.unidade));
+      mean.title = `Média de ${sensor.nome} na solda ${panel?.selecionada?.id ?? "em foco"}`;
+      node.append(mean, document.createElement("br"), status);
       return node;
     }));
+    syncRangeControls(view);
     return drawHistory($("mg-history-plot"), points, sensors, focus, view, mode, activeStops(), select);
   }
-  function showSummary(dayPoints) {
-    const evaluated = dayPoints.filter(p => Object.values(p.signals).some(signal => signal.outside != null));
-    const outside = evaluated.filter(p => Object.values(p.signals).some(signal => signal.outside)).length;
-    write("mg-day-scope", `Resumo do dia ${showDate(focus)} · Receita ${recipe.id}`);
-    write("mg-count", count(dayRows.length));
-    write("mg-coverage", `${count(dayRows.filter(row => row.points > 0).length)} com curva`);
-    write("mg-outliers", evaluated.length ? `${count(outside)} de ${count(evaluated.length)}` : "—");
-    $("mg-outliers").title = "Soldas com média fora da faixa habitual de ao menos um sensor, entre as avaliadas.";
+  function syncRangeControls(view) {
+    const first = points[0] ? dayOf(points[0].row) : recipe.inicio;
+    const last = points.at(-1) ? dayOf(points.at(-1).row) : recipe.fim;
+    const offset = day => Math.round((Date.parse(day + "T00:00:00Z") - Date.parse(first + "T00:00:00Z")) / 86400000);
+    const max = Math.max(0, offset(last));
+    for (const id of ["mg-range-start", "mg-range-end"]) { $(id).max = max; $(id).disabled = !max; }
+    $("mg-range-start").value = Math.max(0, Math.min(max, offset(view[0])));
+    $("mg-range-end").value = Math.max(0, Math.min(max, offset(dateShift(view[1], -1))));
+    updateRangeLabel();
+  }
+  function updateRangeLabel() {
+    const first = points[0] ? dayOf(points[0].row) : recipe.inicio;
+    const start = dateShift(first, Number($("mg-range-start").value));
+    const end = dateShift(first, Number($("mg-range-end").value));
+    write("mg-range-label", `${showDate(start)} a ${showDate(end)}`);
+    $("mg-range-start").setAttribute("aria-valuetext", showDate(start));
+    $("mg-range-end").setAttribute("aria-valuetext", showDate(end));
+    return [start, end];
+  }
+  function showSummary() {
+    const view = range();
+    const stats = periodSummary(points, view[0], view[1]);
+    write("mg-day-scope", `Resumo do período ${showDate(view[0])} a ${showDate(dateShift(view[1], -1))} · Receita ${recipe.id}`);
+    write("mg-count", count(stats.total));
+    write("mg-coverage", `${count(stats.withCurve)} com curva`);
+    write("mg-outliers", stats.evaluated ? `${count(stats.outside)} de ${count(stats.evaluated)}` : "—");
+    $("mg-outliers").title = "Soldas com média fora da faixa habitual de ao menos um sensor, entre as avaliadas no período.";
     write("mg-condition", health?.score == null ? "—" : `${health.score} / 100`);
-    write("mg-condition-state", health ? `${health.label} · solda selecionada` : "Sem curva selecionada");
+    write("mg-condition-state", health ? `${health.label} · solda em foco` : "Sem curva em foco");
     $("mg-condition-state").dataset.tone = health?.tone ?? "unknown";
     const meter = $("mg-meter");
     meter.hidden = health?.score == null;
@@ -330,7 +354,7 @@ export function mountManager(catalog, session, {openRecord}) {
     mapRevision++;
     request = new AbortController();
     const signal = request.signal;
-    note("mg-status", "Atualizando a visão da operação…");
+    note("mg-status");
     if (changeRecipe || !points.length) {
       const latest = await recipeRows(recipe.id);
       if (!isCurrent(n)) return;
@@ -354,9 +378,7 @@ export function mountManager(catalog, session, {openRecord}) {
     dayRows = dayPoints.map(p => p.row);
     const candidates = dayRows.filter(row => row.points > 0);
     const target = candidates.find(row => row.weld_id === Number(weld)) ?? candidates.at(-1);
-    $("mg-weld").replaceChildren(...candidates.map(row => new Option(`#${row.weld_id} · ${row.recorded_at.slice(11,16)}`, String(row.weld_id))));
-    $("mg-weld").disabled = !target;
-    if (target) $("mg-weld").value = target.weld_id;
+    populateFocusOptions(target?.weld_id);
     const query = new URLSearchParams({receita:recipe.id, solda:target?.weld_id ?? ""});
     const checks = accessRequest(`checks?dia=${focus}&receita=${recipe.id}`).then(r => ({ok:true, rows:r.registros}))
       .catch(() => ({ok:false, rows:[]}));
@@ -371,13 +393,13 @@ export function mountManager(catalog, session, {openRecord}) {
     health = panel ? equipmentHealth(panel, sensors) : null;
     trends = trendReadings(rows, target, focus, catalog, sensors);
     showSelectedButtons();
-    showSummary(dayPoints);
+    showSummary();
     renderChecks();
     currentURL();
     await Promise.allSettled([updateHistory(), showTrends(), loadMap()]).then(results => {
       for (const result of results) if (result.status === "rejected" && isCurrent(n)) errors(result.reason);
     });
-    if (isCurrent(n) && $("mg-status").textContent === "Atualizando a visão da operação…") note("mg-status");
+
   }
   function showDay() {
     const body = dialog(`Soldas de ${showDate(focus)}`);
@@ -507,6 +529,7 @@ export function mountManager(catalog, session, {openRecord}) {
       rangeMode = "custom";
       $("mg-dialog").close();
       showSelectedButtons();
+      showSummary();
       updateHistory().catch(errors);
     };
     form.oninput = () => form.elements.fim.setCustomValidity("");
@@ -542,9 +565,110 @@ export function mountManager(catalog, session, {openRecord}) {
     body.append(form);
   }
 
+  async function changeSensor(id) {
+    if (!sensors.some(sensor => sensor.id === id) || sensorId === id) return;
+    sensorId = id;
+    showSelectedButtons();
+    root.querySelectorAll("[data-sensor]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.sensor === id)));
+    const view = range();
+    write("mg-history-context", `${showDate(focus)} · ${selectedSensor().nome} · ${showDate(view[0])} a ${showDate(dateShift(view[1], -1))}`);
+    await Promise.allSettled([showTrends(), loadMap(), drawComparison()]).then(results => {
+      for (const result of results) if (result.status === "rejected") errors(result.reason);
+    });
+  }
+  function populateFocusOptions(targetId = requestedWeld) {
+    const select = $("mg-weld");
+    const candidates = matches().filter(row => row.points > 0 && dayOf(row) >= exploreStart && dayOf(row) <= exploreEnd);
+    const target = rows.find(row => row.weld_id === Number(targetId));
+    const options = candidates.map(row => new Option(`#${row.weld_id} · ${showTime(row.recorded_at)}`, String(row.weld_id)));
+    if (target?.points > 0 && !candidates.some(row => row.weld_id === target.weld_id))
+      options.unshift(new Option(`#${target.weld_id} · em foco (fora do período)`, String(target.weld_id)));
+    select.replaceChildren(...options); select.disabled = !options.length;
+    if (target && options.some(option => option.value === String(target.weld_id))) select.value = String(target.weld_id);
+    else if (options.length) select.selectedIndex = -1;
+  }
+  function chooseWelds() {
+    if (!exploreStart || !exploreEnd || exploreStart > exploreEnd) {
+      $("mg-explore-end").reportValidity(); return;
+    }
+    const candidates = matches().filter(row => row.points > 0 && dayOf(row) >= exploreStart && dayOf(row) <= exploreEnd);
+    const body = dialog(`Selecionar soldas · ${showDate(exploreStart)} a ${showDate(exploreEnd)}`);
+    body.append(element("p", null, `${count(candidates.length)} soldas com curva neste período e filtro de materiais. Escolha até 8 para sobrepor os sinais.`));
+    if (!candidates.length) return body.append(element("p", null, "Nenhuma solda com curva neste período."));
+    const search = element("input"); search.type = "search"; search.placeholder = "Buscar pelo número da solda";
+    search.setAttribute("aria-label", "Buscar solda pelo número");
+    const list = element("div", "manager-multi-weld");
+    const selected = new Set(comparisonIds.filter(id => candidates.some(row => row.weld_id === id)));
+    const hint = element("p"); const message = element("p"); message.setAttribute("role", "status");
+    function renderChoices() {
+      const matching = [...candidates].reverse().filter(row => String(row.weld_id).includes(search.value.trim()));
+      list.replaceChildren(...matching.slice(0, 100).map(row => {
+        const label = element("label", "manager-weld-choice");
+        const checkbox = element("input"); checkbox.type = "checkbox"; checkbox.checked = selected.has(row.weld_id);
+        checkbox.onchange = () => {
+          if (checkbox.checked && selected.size >= 8) { checkbox.checked = false; message.textContent = "Selecione no máximo 8 soldas."; return; }
+          if (checkbox.checked) selected.add(row.weld_id); else selected.delete(row.weld_id);
+          message.textContent = `${count(selected.size)} de 8 selecionadas.`;
+        };
+        label.append(checkbox, document.createTextNode(`#${row.weld_id} · ${showTime(row.recorded_at)} · ${row.material_in} → ${row.material_out}`));
+        return label;
+      }));
+      hint.textContent = matching.length > 100 ? `Mostrando 100 de ${count(matching.length)} resultados. Busque pelo número para encontrar outra solda.` : `${count(matching.length)} solda(s) encontradas.`;
+    }
+    search.oninput = renderChoices; renderChoices();
+    const submit = element("button", "primary", "Comparar soldas selecionadas"); submit.type = "button";
+    submit.onclick = async () => {
+      const ids = [...selected];
+      if (!ids.length || ids.length > 8) { message.textContent = "Selecione entre 1 e 8 soldas."; return; }
+      submit.disabled = true; message.textContent = "Carregando curvas…";
+      comparisonRequest?.abort(); comparisonRequest = new AbortController();
+      const n = ++comparisonRevision;
+      try {
+        const results = await Promise.all(ids.map(id => api(`painel/executivo?${new URLSearchParams({receita:recipe.id, solda:id})}`, {signal:comparisonRequest.signal})));
+        if (disposed || n !== comparisonRevision) return;
+        comparisonIds = ids; comparisonPanels = results; $("mg-dialog").close();
+        write("mg-compare-selection", `${count(ids.length)} solda(s) selecionada(s)`);
+        $("mg-compare-card").hidden = false;
+        await drawComparison();
+        $("mg-compare-card").scrollIntoView({behavior:"smooth", block:"nearest"});
+      } catch (error) { if (error.name !== "AbortError") message.textContent = error.message || "Não foi possível carregar as curvas."; }
+      finally { submit.disabled = false; }
+    };
+    body.append(search, hint, list, message, submit);
+  }
+  function drawComparison() {
+    if (!comparisonPanels.length || $("mg-compare-card").hidden) return Promise.resolve();
+    const sensor = selectedSensor(), colors = ["#256ec4", "#138773", "#aa751a", "#8057bb", "#c45151", "#408ba7", "#975c79", "#535f72"];
+    const traces = comparisonPanels.map((item, i) => {
+      const curve = item.indicadores?.[sensor.id]?.graficos?.solda ?? [];
+      return {type:"scatter", mode:"lines", name:`#${item.selecionada.id}`, x:curve.map(p => p.ponto), y:curve.map(p => p.valor),
+        line:{color:colors[i], width:2}, connectgaps:false,
+        hovertemplate:`Solda #${item.selecionada.id}<br>Ponto %{x}<br>%{y:.3f} ${sensor.unidade}<extra></extra>`};
+    });
+    write("mg-compare-scope", `${sensor.nome} (${sensor.unidade}) · ${count(traces.length)} solda(s) · leituras por ponto do ciclo`);
+    return Plotly.react($("mg-compare-plot"), traces, {height:320, margin:{l:55,r:20,t:12,b:55},
+      paper_bgcolor:"transparent", plot_bgcolor:"transparent", xaxis:{title:{text:"Ponto do ciclo"}},
+      yaxis:{title:{text:sensor.unidade}}, legend:{orientation:"h"}, hovermode:"closest"},
+      {responsive:true, displaylogo:false});
+  }
+
   $("mg-recipe").replaceChildren(...recipes.map(r => new Option(String(r.id), String(r.id))));
   $("mg-recipe").value = initial.id;
   $("mg-sensor").replaceChildren(...sensors.map(s => new Option(s.nome, s.id)));
+  $("mg-explore-start").value = exploreStart; $("mg-explore-end").value = exploreEnd;
+  for (const id of ["mg-range-start", "mg-range-end"]) {
+    listen($(id), "input", () => {
+      const start = $("mg-range-start"), end = $("mg-range-end");
+      if (Number(start.value) > Number(end.value)) {
+        if (id === "mg-range-start") end.value = start.value; else start.value = end.value;
+      }
+      updateRangeLabel();
+    });
+    listen($(id), "change", () => {
+      customRange = updateRangeLabel(); rangeMode = "custom";
+      showSelectedButtons(); showSummary(); updateHistory().catch(errors);
+    });
+  }
   root.hidden = false;
   $("legacy-dashboard").hidden = true;
   document.body.classList.add("is-manager");
@@ -553,24 +677,37 @@ export function mountManager(catalog, session, {openRecord}) {
     if (id === "mg-recipe") {
       recipe = recipes.find(r => r.id === Number(event.target.value));
       focus = recipe.fim;
+      exploreStart = focus; exploreEnd = focus;
+      $("mg-explore-start").value = focus; $("mg-explore-end").value = focus;
+      comparisonIds = []; comparisonPanels = []; comparisonRevision++; comparisonRequest?.abort();
+      $("mg-compare-card").hidden = true; write("mg-compare-selection", "Nenhuma solda selecionada para comparação.");
       points = [];
       rangeMode = "all";
       update(null, true).catch(errors);
     } else if (id === "mg-in" || id === "mg-out") {
       points = historicalSignals(matches(), catalog.sensor_order, sensors);
+      comparisonIds = []; comparisonPanels = []; comparisonRevision++; comparisonRequest?.abort();
+      $("mg-compare-card").hidden = true; write("mg-compare-selection", "Nenhuma solda selecionada para comparação.");
       select(focus, null);
     } else if (id === "mg-day" && event.target.value) select(event.target.value, null);
     else if (id === "mg-weld") select(focus, event.target.value);
-    else if (id === "mg-sensor") select(focus, requestedWeld, event.target.value);
+    else if (id === "mg-sensor") changeSensor(event.target.value);
+    else if (id === "mg-explore-start" || id === "mg-explore-end") {
+      exploreStart = $("mg-explore-start").value;
+      exploreEnd = $("mg-explore-end").value;
+      $("mg-explore-end").setCustomValidity(exploreStart && exploreEnd && exploreStart > exploreEnd ? "A data final deve ser igual ou posterior à inicial." : "");
+      if (exploreStart && exploreEnd && exploreStart <= exploreEnd) populateFocusOptions();
+    }
   });
   listen(root, "click", event => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (button.dataset.sensor) return select(focus, requestedWeld, button.dataset.sensor);
+    if (button.dataset.sensor) return changeSensor(button.dataset.sensor);
     if (button.dataset.view || button.dataset.range) {
       mode = button.dataset.view ?? mode;
       rangeMode = button.dataset.range ?? rangeMode;
       showSelectedButtons();
+      if (button.dataset.range) showSummary();
       updateHistory().catch(errors);
       return;
     }
@@ -592,6 +729,7 @@ export function mountManager(catalog, session, {openRecord}) {
       return Promise.all([api("manutencao").then(data => { stopData = data; maintenance(); }), update(requestedWeld, true)]).catch(errors);
     }
     if (button.id === "mg-dates") return showDates();
+    if (button.dataset.action === "choose-welds") return chooseWelds();
     switch (button.dataset.action) {
       case "day": return showDay();
       case "recipe-pattern": return showRecipePattern();
@@ -617,6 +755,8 @@ export function mountManager(catalog, session, {openRecord}) {
   });
   const requestedDay = params.get("dia");
   if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay >= initial.inicio && requestedDay <= initial.fim) focus = requestedDay;
+  exploreStart = focus; exploreEnd = focus;
+  $("mg-explore-start").value = focus; $("mg-explore-end").value = focus;
   const ready = Promise.allSettled([
     update(params.get("solda"), true),
     api("manutencao").then(data => {
@@ -634,9 +774,10 @@ export function mountManager(catalog, session, {openRecord}) {
     handlers.abort();
     request?.abort();
     mapRequest?.abort();
+    comparisonRequest?.abort(); comparisonRevision++;
     if ($("mg-dialog").open) $("mg-dialog").close();
     $("mg-map-card").classList.remove("map-expanded");
-    for (const id of ["mg-history-plot","mg-map-plot","mg-profile"]) Plotly.purge($(id));
+    for (const id of ["mg-history-plot","mg-map-plot","mg-profile","mg-compare-plot"]) Plotly.purge($(id));
     root.hidden = true;
     document.body.classList.remove("is-manager");
   }};

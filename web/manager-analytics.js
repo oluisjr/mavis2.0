@@ -130,3 +130,11 @@ export function trendReadings(rows, target, focus, catalog, sensors) {
     return [id, {global, perWeld, exact, ids: recent.map(row => row.weld_id)}];
   }));
 }
+
+/** Intervalo com início inclusivo e fim exclusivo, como usado pelo histórico. */
+export function periodSummary(points, start, end) {
+  const included = points.filter(p => dayOf(p.row) >= start && dayOf(p.row) < end);
+  const evaluated = included.filter(p => Object.values(p.signals).some(signal => signal.outside != null));
+  return {total: included.length, withCurve: included.filter(p => p.row.points > 0).length,
+    evaluated: evaluated.length, outside: evaluated.filter(p => Object.values(p.signals).some(signal => signal.outside)).length};
+}
