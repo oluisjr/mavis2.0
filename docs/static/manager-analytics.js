@@ -1,4 +1,4 @@
-import { compare, comparable, finite, quantile, weldGeometry } from "./supabase-analytics.js?v=fc4b3209318c";
+import { compare, comparable, finite, quantile, weldGeometry } from "./supabase-analytics.js?v=d67112f449b1";
 
 export const sensorColors = {
   CORRENTE: "#256ec4",

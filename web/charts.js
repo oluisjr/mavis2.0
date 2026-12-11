@@ -74,7 +74,7 @@ export function tendencia(grafico, serie, sensor, chave, compacto = false) {
   return Plotly.react(grafico, traces, estilo, compacto ? compactConfig : config);
 }
 
-export function perfil(grafico, curva, sensor, chave, compacto = false) {
+export function perfil(grafico, curva, sensor, chave, compacto = false, { marcarDesvios = true } = {}) {
   const x = curva.map(item => item.ponto);
   const traces = curva.some(item => item.mediana !== null)
     ? [faixa(x, curva.map(item => item.p05), curva.map(item => item.p95), sensor.cor)]
@@ -93,7 +93,7 @@ export function perfil(grafico, curva, sensor, chave, compacto = false) {
   });
   const fora = curva.filter(item => item.valor != null && item.p05 != null && item.p95 != null &&
     (item.valor < item.p05 || item.valor > item.p95));
-  if (fora.length) {
+  if (fora.length && marcarDesvios) {
     traces.push({
       x: fora.map(item => item.ponto), y: fora.map(item => item.valor),
       type: "scatter", mode: "markers", name: "Fora da faixa",

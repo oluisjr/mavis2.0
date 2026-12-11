@@ -1,9 +1,9 @@
-import { $, element, tableRow, fmt, count, showTime, showDate, leitura, api } from "./ui.js?v=fc4b3209318c";
-import { accessRequest, recipeRows, refreshData } from "./supabase-api.js?v=fc4b3209318c";
-import { mapaCurvas, perfil } from "./charts.js?v=fc4b3209318c";
-import { equipmentHealth, simpleChange } from "./operator-insights.js?v=fc4b3209318c";
-import { byMaterial, dateShift, dayOf, historicalSignals, sensorColors, trendReadings } from "./manager-analytics.js?v=fc4b3209318c";
-import { drawHistory, drawRelief } from "./manager-history.js?v=fc4b3209318c";
+import { $, element, tableRow, fmt, count, showTime, showDate, leitura, api } from "./ui.js?v=d67112f449b1";
+import { accessRequest, recipeRows, refreshData } from "./supabase-api.js?v=d67112f449b1";
+import { mapaCurvas, perfil } from "./charts.js?v=d67112f449b1";
+import { equipmentHealth, simpleChange } from "./operator-insights.js?v=d67112f449b1";
+import { byMaterial, dateShift, dayOf, historicalSignals, sensorColors, trendReadings } from "./manager-analytics.js?v=d67112f449b1";
+import { drawHistory, drawRelief } from "./manager-history.js?v=d67112f449b1";
 
 const colorDot = sensor => {
   const dot = element("i", "manager-dot");
@@ -172,6 +172,7 @@ export function mountManager(catalog, session, {openRecord}) {
     $("mg-outliers").title = "Soldas com média fora da faixa habitual de ao menos um sensor, entre as avaliadas.";
     write("mg-condition", health?.score == null ? "—" : `${health.score} / 100`);
     write("mg-condition-state", health ? `${health.label} · solda selecionada` : "Sem curva selecionada");
+    $("mg-condition-state").dataset.tone = health?.tone ?? "unknown";
     const meter = $("mg-meter");
     meter.hidden = health?.score == null;
     meter.value = health?.score ?? 0;
@@ -231,9 +232,11 @@ export function mountManager(catalog, session, {openRecord}) {
     comparison();
     if (!item || !target) return Plotly.purge($("mg-profile"));
     const node = $("mg-profile");
-    await perfil(node, item.graficos.solda, sensor, `${target.id}-${sensorId}`, true);
+    await perfil(node, item.graficos.solda, sensor, `${target.id}-${sensorId}`, true, {marcarDesvios:false});
     if (!disposed) await Plotly.relayout(node, {
       "margin.b": 37, "margin.l":42, "xaxis.title": {text:"Ponto do ciclo",font:{size:10}},
+      shapes:run.length >= 3 ? [{type:"rect",xref:"x",yref:"paper",x0:start,x1:end,y0:0,y1:1,
+        fillcolor:"#edb46022",line:{width:0},layer:"below"}] : [],
     });
   }
   function generateChecks() {
@@ -434,7 +437,7 @@ export function mountManager(catalog, session, {openRecord}) {
     const report = panel?.validacao, model = report?.modelos?.curvas;
     const lines = ["Objetivo de investigação: corretiva elétrica inesperada da soldadora nas próximas 8 horas."];
     if (report?.inicio && report?.fim) lines.push(`Janela avaliada de ${showDate(report.inicio)} a ${showDate(report.fim)}.`);
-    if (model?.antecipadas) lines.push(`${model.antecipadas.casos} de ${model.antecipadas.total} paradas antecipadas no teste histórico. ${fmt(model.avisos_sem_registro_por_100)} avisos sem parada registrada a cada 100 janelas.`);
+    if (model?.antecipadas) lines.push(`Aviso com pelo menos 30 minutos de antecedência em ${model.antecipadas.casos} de ${model.antecipadas.total} janelas com parada. ${fmt(model.avisos_sem_registro_por_100)} avisos sem parada registrada a cada 100 janelas.`);
     else lines.push("Ainda faltam janelas com soldas e paradas no mesmo período para avaliar o desempenho.");
     if (panel?.previsao?.fora_cobertura) lines.push("A solda selecionada está fora da cobertura avaliada de paradas.");
     textLines(body, lines);

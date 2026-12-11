@@ -1,5 +1,5 @@
-import { showDate } from "./ui.js?v=fc4b3209318c";
-import { historyPeriods } from "./manager-analytics.js?v=fc4b3209318c";
+import { showDate } from "./ui.js?v=d67112f449b1";
+import { historyPeriods } from "./manager-analytics.js?v=d67112f449b1";
 
 export async function drawHistory(node, points, sensors, focus, range, mode, stops, select) {
   const periods = historyPeriods(points, mode, sensors);
@@ -35,10 +35,17 @@ export async function drawHistory(node, points, sensors, focus, range, mode, sto
       marker:{color:"#d66359",size:4,opacity:.7}, hovertemplate:mode === "weld" ?
         "Média da solda fora da faixa<extra></extra>" : "Desvios recorrentes no período<extra></extra>"});
   });
-  for (const date of new Set(stops.map(stop => stop.inicio.slice(0,10)))) {
-    if (!x.length || date < x[0].slice(0,10) || date > x.at(-1).slice(0,10)) continue;
-    shapes.push({type:"line", xref:"x", yref:"paper", x0:date, x1:date, y0:0, y1:1, line:{color:"#8c98a5",dash:"dot",width:1}});
+  const viewDays = (Date.parse(range[1]) - Date.parse(range[0])) / 86400000;
+  const markers = new Map();
+  for (const stop of stops) {
+    const date = stop.inicio.slice(0,10);
+    if (!x.length || date < range[0] || date >= range[1]) continue;
+    const group = viewDays > 150 ? date.slice(0,7) : date;
+    if (!markers.has(group)) markers.set(group,date);
   }
+  for (const date of markers.values())
+    shapes.push({type:"line", xref:"x", yref:"paper", x0:date, x1:date, y0:0,y1:1,
+      line:{color:"#a3adb9",dash:"dot",width:.8},layer:"below"});
   if (focus) shapes.push({type:"line", xref:"x", yref:"paper", x0:focus, x1:focus, y0:0,y1:1,line:{color:"#138779",width:1}});
   layout.shapes = shapes;
   if (!x.length) layout.annotations = [{text:"Sem soldas neste recorte",xref:"paper",yref:"paper",x:.5,y:.5,showarrow:false}];

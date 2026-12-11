@@ -1850,3 +1850,5 @@ body.is-locked {display:flex;flex-direction:column;min-height:100svh;}
 #mg-comparison td:last-child { width:31%; }
 #mg-comparison td:nth-child(3) { white-space:nowrap; }
 #mg-profile .modebar, #mg-map-plot .modebar { background:transparent!important; }
+#mg-condition-state[data-tone=critical] { color:#a62d30; }
+#mg-condition-state[data-tone=watch], #mg-condition-state[data-tone=warning] { color:#895512; }
