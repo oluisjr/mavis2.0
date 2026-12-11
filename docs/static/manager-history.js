@@ -1,8 +1,11 @@
-import { showDate } from "./ui.js?v=bd26b8a2a8ce";
-import { historyPeriods } from "./manager-analytics.js?v=bd26b8a2a8ce";
+import { showDate } from "./ui.js?v=655cb6b60bc3";
+import { historyPeriods } from "./manager-analytics.js?v=655cb6b60bc3";
 
 export async function drawHistory(node, points, sensors, focus, range, mode, stops, select) {
-  const periods = historyPeriods(points, mode, sensors);
+  // Agregar somente as soldas do período evita incluir o restante do mês.
+  const within = points.filter(p => p.row.recorded_at.slice(0,10) >= range[0] && p.row.recorded_at.slice(0,10) < range[1]);
+  const periods = historyPeriods(within, mode, sensors);
+  if (mode === "month" && periods.length && periods[0].date < range[0]) periods[0].date = range[0];
   const traces = [], shapes = [];
   const labels = {weld:"Média da solda", day:"Média diária", month:"Média mensal"};
   const x = periods.map(p => p.date);
@@ -13,7 +16,6 @@ export async function drawHistory(node, points, sensors, focus, range, mode, sto
     paper_bgcolor: "transparent", plot_bgcolor: "transparent", separators: ",.",
     hovermode: "closest", dragmode: "zoom",
     xaxis: {type:"date", anchor:"y" + sensors.length, range, nticks:5, tickformat:"%d/%m/%y", gridcolor:"#e6edf3",
-      rangeslider:{visible:true, thickness:.09, bgcolor:"#edf4fa", bordercolor:"#d8e2ed", borderwidth:1},
       showspikes:true, spikemode:"across", spikesnap:"cursor"},
   };
   sensors.forEach((sensor, i) => {

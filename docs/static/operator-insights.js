@@ -4,8 +4,8 @@ const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
 export const subsystem = {
   CORRENTE: {
-    name: "Circuito de solda",
-    action: "Confira os cabos e as conexões do circuito de solda.",
+    name: "Corrente de soldagem",
+    action: "Verifique a medição de corrente e, com a manutenção, as conexões do sistema de soldagem.",
   },
   VELOCIDADE: {
     name: "Avanço da chapa",
