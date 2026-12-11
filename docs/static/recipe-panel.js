@@ -1,5 +1,5 @@
-import { $, element, fmt, count, showTime, tableRow } from "./ui.js?v=d67112f449b1";
-import { recipeReading, toneForScore } from "./operator-insights.js?v=d67112f449b1";
+import { $, element, fmt, count, showTime, tableRow } from "./ui.js?v=bd26b8a2a8ce";
+import { recipeReading, toneForScore } from "./operator-insights.js?v=bd26b8a2a8ce";
 const plotConfig = {
   responsive: true,
   displayModeBar: false,

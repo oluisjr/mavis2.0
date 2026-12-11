@@ -6,6 +6,7 @@ import {
   comparable,
   periodHistory,
   recipeOverview,
+  recipePattern,
   buildForecast,
 } from "../web/supabase-analytics.js";
 import { historicalSignals, historyPeriods } from "../web/manager-analytics.js";
@@ -106,6 +107,31 @@ test("recipe control freezes baseline, stratifies dimensions and excludes later 
   assert.equal(stable.outside, 0);
   assert.equal(stable.ewmaAlert, false);
   assert.equal(stable.cusumAlert, false);
+});
+test("recipe pattern uses earlier matching welds and keeps the first 30 fixed", () => {
+  const initial = Array.from({ length: 30 }, (_, i) => row(i + 1));
+  const target = row(50, 115);
+  const extras = [
+    row(31, 800, { recipe_id: 999 }),
+    row(32, 800, { points: 0 }),
+    row(33, 800, { width_in: 2000 }),
+    row(34, 800, { material_in: 4 }),
+    row(35, 800, { measp: 4 }),
+    row(36, 170),
+    row(49, 800, { recorded_at: target.recorded_at }),
+    row(51, 800),
+  ];
+  const [result] = recipePattern([...extras, target, ...initial], 123, target.recorded_at, target, catalog);
+  assert.deepEqual(result.context, { low: 10, center: 10, high: 10, start: initial[0].recorded_at,
+    end: initial[29].recorded_at, n: 30 });
+  assert.equal(result.general.n, 34);
+  assert.equal(result.direction, "above");
+  assert.equal(result.value, 11.5);
+  const [mismatch] = recipePattern([...initial, extras[2]], 123, target.recorded_at, { ...target, width_in: 2000 }, catalog);
+  assert.equal(mismatch.comparableCount, 1);
+  assert.equal(mismatch.context, null);
+  assert.equal(mismatch.direction, null);
+  assert.equal(mismatch.general.n, 31);
 });
 test("prediction refuses a calibration origin and insufficient windows", () => {
   const validation = {

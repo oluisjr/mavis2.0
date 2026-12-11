@@ -12,8 +12,28 @@ import pandas as pd
 from . import config
 from .weld_store import PROGRAM, WELD, TIME, COUNT, CONTEXT, OPTIONAL
 
-VERSION = "recipe-spc-v1"
+VERSION = "recipe-spc-v2"
 GROUP = [PROGRAM, *CONTEXT, *OPTIONAL]
+MIN_RECIPE_PATTERN = 12
+CONTEXT_PATTERN_SIZE = 30
+
+
+def historical_pattern(group: pd.DataFrame, sensor: str, *, same_context=False) -> dict:
+    """Descreve a distribuição das médias registradas de cada solda com curva."""
+    values = (group.loc[group[COUNT].gt(0), sensor] / config.FATORES_ESCALA[sensor])
+    valid = values.replace([np.inf, -np.inf], np.nan).dropna()
+    minimum = CONTEXT_PATTERN_SIZE if same_context else MIN_RECIPE_PATTERN
+    if len(valid) < minimum:
+        return {"n": len(valid), "estado": "insuficiente"}
+    sample = valid.iloc[:minimum] if same_context else valid
+    low, center, high = np.quantile(sample, [.05, .5, .95])
+    pattern = {"n": len(sample), "estado": "disponivel", "p05": float(low),
+               "mediana": float(center), "p95": float(high)}
+    if same_context:
+        anchor = group.loc[sample.index]
+        pattern.update(inicio=anchor[TIME].iloc[0].isoformat(), fim=anchor[TIME].iloc[-1].isoformat(),
+                       soldas=anchor[WELD].astype(int).tolist())
+    return pattern
 
 
 def wilson(cases: int, total: int) -> list[float] | None:
@@ -104,19 +124,23 @@ def sensor_statistics(group: pd.DataFrame, sensor: str) -> dict:
 
 def analyze(summaries: pd.DataFrame, sensors=None) -> dict:
     sensors = sensors or [s for s in config.NOMES_SENSORES if s not in config.SENSORES_INDISPONIVEIS]
-    data = summaries.sort_values([TIME, WELD], kind="stable").copy()
+    data = summaries.sort_values([TIME, WELD], kind="stable").reset_index(drop=True)
     recipes = []
     for recipe, recipe_rows in data.groupby(PROGRAM, sort=True):
         contexts = []
         for key, group in recipe_rows.groupby(GROUP[1:], dropna=False, sort=True):
             context = {col: None if pd.isna(v) else float(v) for col, v in zip(GROUP[1:], key)}
+            complete = all(value is not None and np.isfinite(value) for value in context.values())
             contexts.append({"contexto": context, "soldas": len(group), "com_curva": int(group[COUNT].gt(0).sum()),
                              "inicio": group[TIME].min().isoformat(), "fim": group[TIME].max().isoformat(),
                              "ultima_solda": int(group.iloc[-1][WELD]),
+                             "padrao_historico": {s: historical_pattern(group, s, same_context=True)
+                                                  for s in sensors} if complete else {},
                              "sensores": {s: sensor_statistics(group, s) for s in sensors}})
         contexts.sort(key=lambda c: c["fim"], reverse=True)
         recipes.append({"receita": int(recipe), "soldas": len(recipe_rows),
                         "medias": {s: float(recipe_rows[s].mean() / config.FATORES_ESCALA[s]) for s in sensors},
+                        "faixa_geral": {s: historical_pattern(recipe_rows, s) for s in sensors},
                         "contextos": contexts})
     return {"versao": VERSION, "soldas": len(data), "receitas": recipes,
             "metodo": "Média das médias por solda, sem ponderar pelo número de pontos. Referência: primeiras 70% das soldas (máximo 100); monitoramento posterior; comparação com até 30 últimas. Contexto: receita, materiais, MeasP, espessuras e larguras. Bootstrap circular em blocos, 1.000 reamostragens. EWMA λ=0,2/L=3; CUSUM k=0,5/h=5; escala robusta MAD, piso de meia unidade de aquisição.",

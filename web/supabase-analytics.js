@@ -530,6 +530,44 @@ export async function decodeCurve(record, catalog) {
   return output;
 }
 
+const MIN_RECIPE_PATTERN = 12;
+const CONTEXT_PATTERN_SIZE = 30;
+
+function patternRange(values) {
+  return { low: quantile(values, .05), center: median(values), high: quantile(values, .95) };
+}
+
+export function recipePattern(rows, recipe, before, target, catalog) {
+  const history = rows.filter(row => row.recipe_id === recipe && row.points > 0 && row.recorded_at < before)
+    .sort((a, b) => a.recorded_at.localeCompare(b.recorded_at) || a.weld_id - b.weld_id);
+  const geometry = target ? weldGeometry(target) : null;
+  const comparable = geometry != null && [target.material_in, target.material_out, target.measp].every(Number.isFinite)
+    ? history.filter(row => row.material_in === target.material_in && row.material_out === target.material_out &&
+        row.measp === target.measp && weldGeometry(row) === geometry)
+    : [];
+  return catalog.sensores.map(sensor => {
+    const recipeValues = finite(history.map(row => meanValue(row, sensor.id, catalog)));
+    const sameContext = comparable.filter(row => Number.isFinite(meanValue(row, sensor.id, catalog)));
+    const sample = sameContext.slice(0, CONTEXT_PATTERN_SIZE);
+    const context = sample.length === CONTEXT_PATTERN_SIZE ? {
+      ...patternRange(sample.map(row => meanValue(row, sensor.id, catalog))),
+      start: sample[0].recorded_at,
+      end: sample.at(-1).recorded_at,
+      n: sample.length,
+    } : null;
+    const value = target ? meanValue(target, sensor.id, catalog) : null;
+    const direction = context == null || !Number.isFinite(value) ? null :
+      value < context.low ? "below" : value > context.high ? "above" : "within";
+    return {
+      ...sensor, value, direction, context, comparableCount: sameContext.length,
+      contextMinimum: CONTEXT_PATTERN_SIZE,
+      general: recipeValues.length >= MIN_RECIPE_PATTERN ? { ...patternRange(recipeValues), n: recipeValues.length } : null,
+      generalCount: recipeValues.length,
+      generalMinimum: MIN_RECIPE_PATTERN,
+    };
+  });
+}
+
 export function recipeOverview(rows, target, catalog) {
   const history = rows.filter((r) => r.recorded_at <= target.recorded_at);
   const dimensions = [

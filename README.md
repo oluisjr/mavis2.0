@@ -160,6 +160,14 @@ O relatório offline usa 1.000 reamostragens; o navegador usa 500, com gerador
 reprodutível próprio. Estimativas centrais e curvas são as mesmas; extremos dos
 intervalos podem variar pela reamostragem.
 
+O painel **Padrão da receita** mostra o valor típico (mediana) e as faixas
+históricas P05 a P95 para a média de cada sensor. A faixa geral exige 12 soldas e
+descreve a receita inteira. A comparação da solda em foco usa as primeiras 30
+soldas anteriores com leitura válida, mesmos materiais, espessuras, larguras e
+MeasP. Sem 30 equivalentes, o painel mostra a quantidade disponível. O relatório
+`receitas.json` guarda `faixa_geral` e `padrao_historico`, com os identificadores
+das soldas de referência por contexto.
+
 Com `--supabase`, prepara `supabase/manifest.json` e lotes SQL com checksums.
 A calibração usa a lista principal de paradas e reserva um período posterior para
 teste. Use `--paradas-anteriores` para incluir outras listas no histórico exibido.

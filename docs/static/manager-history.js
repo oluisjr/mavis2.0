@@ -1,5 +1,5 @@
-import { showDate } from "./ui.js?v=d67112f449b1";
-import { historyPeriods } from "./manager-analytics.js?v=d67112f449b1";
+import { showDate } from "./ui.js?v=bd26b8a2a8ce";
+import { historyPeriods } from "./manager-analytics.js?v=bd26b8a2a8ce";
 
 export async function drawHistory(node, points, sensors, focus, range, mode, stops, select) {
   const periods = historyPeriods(points, mode, sensors);

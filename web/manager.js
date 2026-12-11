@@ -1,5 +1,6 @@
 import { $, element, tableRow, fmt, count, showTime, showDate, leitura, api } from "./ui.js";
 import { accessRequest, recipeRows, refreshData } from "./supabase-api.js";
+import { recipePattern } from "./supabase-analytics.js";
 import { mapaCurvas, perfil } from "./charts.js";
 import { equipmentHealth, simpleChange } from "./operator-insights.js";
 import { byMaterial, dateShift, dayOf, historicalSignals, sensorColors, trendReadings } from "./manager-analytics.js";
@@ -389,6 +390,41 @@ export function mountManager(catalog, session, {openRecord}) {
       return tableRow(open, showTime(row.recorded_at), `${row.material_in} → ${row.material_out}`, `${count(row.points)} pontos`);
     }));
   }
+  function showRecipePattern() {
+    const target = dayRows.find(row => row.recipe_id === recipe.id && row.weld_id === requestedWeld && dayOf(row) === focus);
+    const before = target?.recorded_at ?? dateShift(focus, 1);
+    const body = dialog(`Padrão histórico · Receita ${recipe.id}`);
+    const scope = target ? `Solda #${target.weld_id} · ${showTime(target.recorded_at)} · Materiais ${target.material_in} → ${target.material_out}`
+      : `Histórico até ${showDate(focus)} · Sem solda com curva em foco`;
+    body.append(element("p", null, scope));
+    const cards = element("div", "manager-recipe-pattern");
+    const range = (ref, unit) => `${leitura(ref.center, unit)} de valor típico · faixa de ${fmt(ref.low)} a ${leitura(ref.high, unit)}`;
+    for (const item of recipePattern(rows, recipe.id, before, target, catalog)) {
+      const card = element("article", "manager-card");
+      const heading = element("h3");
+      heading.append(colorDot(sensors.find(sensor => sensor.id === item.id)), item.nome);
+      card.append(heading);
+      if (Number.isFinite(item.value)) card.append(element("p", null, `Média da solda · ${leitura(item.value, item.unidade)}`));
+      if (item.context) {
+        const { context, direction } = item;
+        const label = {below:"Abaixo da faixa", above:"Acima da faixa", within:"Dentro da faixa histórica"};
+        if (direction) {
+          const status = element("strong", "manager-status", label[direction]);
+          status.dataset.tone = direction === "within" ? "good" : "watch";
+          card.append(status);
+        }
+        card.append(element("p", null, range(context, item.unidade)));
+        card.append(element("small", null, `${context.n} soldas com os mesmos materiais, dimensões e configuração de pontos · ${showDate(context.start)} a ${showDate(context.end)}`));
+      } else if (target) {
+        card.append(element("p", null, `Comparação indisponível · ${item.comparableCount} de ${item.contextMinimum} soldas nas mesmas condições`));
+      }
+      card.append(element("small", "manager-pattern-general", item.general
+        ? `Receita inteira · ${range(item.general, item.unidade)} · ${count(item.general.n)} soldas`
+        : `Receita inteira · ${item.generalCount} de ${item.generalMinimum} soldas para estimar a faixa`));
+      cards.append(card);
+    }
+    body.append(cards, element("p", null, "A faixa mostra onde ficaram as 90% centrais das médias históricas. A comparação usa as primeiras 30 soldas nas mesmas condições. Os critérios de qualidade seguem os limites da engenharia."));
+  }
   function showEvidence() {
     const sensor = selectedSensor(), change = trends[sensorId];
     const body = dialog(`Evidências · ${sensor.nome}`);
@@ -558,6 +594,7 @@ export function mountManager(catalog, session, {openRecord}) {
     if (button.id === "mg-dates") return showDates();
     switch (button.dataset.action) {
       case "day": return showDay();
+      case "recipe-pattern": return showRecipePattern();
       case "evidence": return showEvidence();
       case "stops": return showStops();
       case "forecast": return showForecast();

@@ -1812,6 +1812,8 @@ body.is-locked {display:flex;flex-direction:column;min-height:100svh;}
 .manager-dialog-head { display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:12px; }
 .manager-dialog #mg-dialog-body { display:grid; gap:9px; }
 .manager-dialog p { font-size: 13px; margin-block: 3px; }
+.manager-recipe-pattern { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.manager-pattern-general { border-top: 1px solid var(--manager-line); margin-top: 7px; padding-top: 6px; }
 .manager-dialog label { display:grid; gap:4px; margin-bottom:8px; }
 .manager-dialog textarea { min-height: 86px; width: 100%; resize: vertical; font: inherit; border: 1px solid var(--manager-line); padding: 8px; border-radius: 7px; }
 .manager-message { margin: 0; background: #fff2dc; padding: 7px 9px; border-radius: 7px; }
@@ -1831,6 +1833,7 @@ body.is-locked {display:flex;flex-direction:column;min-height:100svh;}
 }
 @media (max-width: 420px) {
   .manager-card { padding-inline: 9px; }
+  .manager-recipe-pattern { grid-template-columns: minmax(0, 1fr); }
   .manager-history-grid { grid-template-columns: 65px minmax(0,1fr) 63px; }
   #mg-sensor-keys > button { font-size: 10px; }
   .manager-switch button { padding-inline: 6px; }

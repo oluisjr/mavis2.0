@@ -7,15 +7,15 @@ import {
   showDate,
   showTime,
   tableRow,
-} from "./ui.js?v=d67112f449b1";
-import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=d67112f449b1";
-import { drawComparisons, drawOscillation } from "./comparisons.js?v=d67112f449b1";
-import { drawRecipe } from "./recipe-panel.js?v=d67112f449b1";
+} from "./ui.js?v=bd26b8a2a8ce";
+import { mapaCurvas, perfil, painelPeriodos } from "./charts.js?v=bd26b8a2a8ce";
+import { drawComparisons, drawOscillation } from "./comparisons.js?v=bd26b8a2a8ce";
+import { drawRecipe } from "./recipe-panel.js?v=bd26b8a2a8ce";
 import {
   equipmentHealth,
   simpleChange,
   toneForScore,
-} from "./operator-insights.js?v=d67112f449b1";
+} from "./operator-insights.js?v=bd26b8a2a8ce";
 
 const percent = new Intl.NumberFormat("pt-BR", {
   style: "percent",
@@ -563,7 +563,7 @@ async function load(weld = "") {
 }
 async function liveHistory() {
   if (!globalThis.MAVIS_SUPABASE) return;
-  const { historyRecords } = await import("./supabase-api.js?v=d67112f449b1");
+  const { historyRecords } = await import("./supabase-api.js?v=bd26b8a2a8ce");
   const rows = await historyRecords(query());
   let details = $("live-history");
   if (!details) {
@@ -808,12 +808,12 @@ async function startManager(session) {
   $("base-state").textContent = `Base até ${showDate(state.catalog.fim)} · Modo histórico`;
   $("recipe").replaceChildren(...state.catalog.receitas.map(r => new Option(String(r.id), String(r.id))));
   const footer = document.querySelector("#workspace .page-footer");
-  const { mountAccessPanel } = await import("./access-panel.js?v=d67112f449b1");
+  const { mountAccessPanel } = await import("./access-panel.js?v=bd26b8a2a8ce");
   mountAccessPanel(session.identity);
   if ($("access-panel")) $("workspace").append($("access-panel"));
   if ($("access-identity")) footer.before($("access-identity"));
   if (signal.aborted) return;
-  const {mountManager} = await import("./manager.js?v=d67112f449b1");
+  const {mountManager} = await import("./manager.js?v=bd26b8a2a8ce");
   if (signal.aborted) return;
   manager = mountManager(state.catalog, session, {async openRecord(weld, sensor, entry, exit) {
     $("legacy-dashboard").hidden = false;
@@ -911,7 +911,7 @@ async function start(session) {
 $("filters").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (globalThis.MAVIS_SUPABASE) {
-    const { refreshData } = await import("./supabase-api.js?v=d67112f449b1");
+    const { refreshData } = await import("./supabase-api.js?v=bd26b8a2a8ce");
     refreshData();
   }
   load();
@@ -956,7 +956,7 @@ $("login-form").addEventListener("submit", async (e) => {
   button.textContent = "Aguarde…";
   try {
     if (globalThis.MAVIS_SUPABASE) {
-      const { signInToken } = await import("./supabase-api.js?v=d67112f449b1");
+      const { signInToken } = await import("./supabase-api.js?v=bd26b8a2a8ce");
       $("login-error").textContent = "";
       const session = await signInToken(e.target.elements.token.value);
       e.target.reset();

@@ -49,6 +49,22 @@ def test_material_and_dimensions_are_not_mixed_and_invalid_values_not_probabilit
     assert empty['n'] == 0 and 'frequencia_fora' not in empty
 
 
+def test_recipe_pattern_remains_anchored_when_later_welds_are_added():
+    original = analyze(summaries([100.] * 30), ['CORRENTE'])['receitas'][0]
+    data = summaries([100.] * 30 + [150.] * 38)
+    data.loc[38:, 'WIDTH ENTRY'] = 2
+    extended = analyze(data, ['CORRENTE'])['receitas'][0]
+    same = next(c for c in extended['contextos'] if c['contexto']['WIDTH ENTRY'] == 1)
+    anchor = same['padrao_historico']['CORRENTE']
+    assert anchor == original['contextos'][0]['padrao_historico']['CORRENTE']
+    assert anchor['mediana'] == anchor['p05'] == anchor['p95'] == 10.
+    assert anchor['soldas'] == list(range(30))
+    assert extended['faixa_geral']['CORRENTE']['mediana'] == 15.
+    data.loc[:9, COUNT] = 0
+    with_summaries = analyze(data, ['CORRENTE'])['receitas'][0]
+    assert with_summaries['contextos'][-1]['padrao_historico']['CORRENTE'] == {'n': 28, 'estado': 'insuficiente'}
+
+
 def test_pipeline_deduplicates_and_rejects_conflicts_preserving_previous_base(tmp_path):
     source = tmp_path / 'input'
     source.mkdir()
