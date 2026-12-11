@@ -107,14 +107,25 @@ def test_incremental_union_is_idempotent_and_conflicts_do_not_replace_base(tmp_p
     gravar_txt(additions, 2, datetime(2025, 1, 2), [120] * 4)
     manifest = run(additions, None, output, previous=output / 'soldas.parquet')
     assert manifest['soldas'] == 2
-    again = run(additions, None, output, previous=output / 'soldas.parquet')
-    assert again['soldas'] == 2
-    assert len(list((output / 'auditorias').glob('*.json'))) >= 2
     before = (output / 'soldas.parquet').read_bytes()
+    again = run(additions, None, output, previous=output / 'soldas.parquet')
+    assert again['base_sha256'] == manifest['base_sha256']
+    assert (output / 'soldas.parquet').read_bytes() == before
+    assert len(list((output / 'auditorias').glob('*.json'))) >= 2
     gravar_txt(additions, 1, datetime(2025, 1, 1), [200] * 4)
     with pytest.raises(ValueError, match='Conflito com a base anterior'):
         run(additions, None, output, previous=output / 'soldas.parquet')
     assert (output / 'soldas.parquet').read_bytes() == before
+
+
+def test_pms_buffer_is_a_weld_alias_and_is_deduplicated(tmp_path):
+    source = tmp_path / 'weldno'
+    source.mkdir()
+    canonical = gravar_txt(source, 156578, datetime(2026, 4, 29), [100] * 5)
+    (source / 'PMS-DATA-BUFF.txt').write_bytes(canonical.read_bytes() + b'\n\n')
+    manifest = run(source, None, tmp_path / 'output')
+    assert manifest['soldas'] == 1
+    assert sorted(item['estado'] for item in manifest['arquivos']) == ['duplicado', 'valido']
 
 
 def test_supabase_batches_are_checked_and_corruption_blocks_sync(base, tmp_path, monkeypatch):
@@ -125,9 +136,15 @@ def test_supabase_batches_are_checked_and_corruption_blocks_sync(base, tmp_path,
     destination = tmp_path / 'sql'
     preparar(base, destination, stops)
     manifest, names = validate(destination)
-    assert manifest['welds'] == 15 and manifest['points'] == 240
-    first = destination / names[0]
-    assert first.read_text().startswith('with imported as (')
+    assert manifest['welds'] == manifest['curves'] == 15
+    assert manifest['points'] == manifest['staged_points'] == 240
+    assert names == ['stage.sql', *manifest['files'], 'publish.sql', 'metadata.sql']
+    first = destination / manifest['files'][0]
+    assert first.read_text().startswith('insert into pg_temp.mavis_import_welds')
+    assert 'public.mavis_' not in first.read_text()
+    release = (destination / 'publish.sql').read_text()
+    assert release.count('on conflict (weld_id) do nothing') == 2
+    assert 'do update' not in release
     first.write_text(first.read_text() + '-- altered')
     with pytest.raises(ValueError, match='checksum'):
         validate(destination)

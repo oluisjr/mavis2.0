@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 
 from app.recipe_analytics import analyze, VERSION
 from app.weld_store import abrir_historico, WELD, POINT, RECORD, SENSORS, IDENTITY, SOURCE, SCHEMA
-from scripts.importar_soldas import importar, ler_cabecalho, ler_pontos
+from scripts.importar_soldas import PMS_BUFFER, importar, ler_cabecalho, ler_pontos
 
 
 def sha256(path):
@@ -55,13 +55,13 @@ def audit(source: Path, destination: Path):
         record = {'arquivo': str(path.relative_to(source)), 'bytes': path.stat().st_size, 'sha256': sha256(path)}
         records.append(record)
         try:
-            if not re.fullmatch(r'weldno_\d+\.txt', path.name, re.I):
-                raise ValueError('Nome não segue WeldNo_NUMERO.txt.')
+            if path.name.lower() != PMS_BUFFER and not re.fullmatch(r'weldno_\d+\.txt', path.name, re.I):
+                raise ValueError('Use arquivos WeldNo_NUMERO.txt ou PMS-DATA-BUFF.txt.')
             header = ler_cabecalho(path)
             points = ler_pontos(path, header)
             identifier = int(header[WELD])
             record.update(solda=identifier, pontos=len(points), estado='valido')
-            canonical = hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+            canonical = hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n').strip()).hexdigest()
             if identifier in by_id:
                 previous, previous_hash = by_id[identifier]
                 if canonical == previous_hash:
@@ -106,6 +106,8 @@ def write_report(base: Path, destination: Path):
 
 def merge_base(previous: Path, incoming: Path, destination: Path):
     """Acrescenta soldas; repetições precisam preservar aquisição e contexto."""
+    from pyarrow import Table
+
     old, new = abrir_historico(previous), abrir_historico(incoming)
     repeated = sorted(set(old.resumos[WELD]) & set(new.resumos[WELD]))
     columns = [c for c in IDENTITY if c != SOURCE] + [POINT, *SENSORS]
@@ -118,24 +120,29 @@ def merge_base(previous: Path, incoming: Path, destination: Path):
             pd.testing.assert_frame_equal(*frames, check_dtype=False, check_exact=True)
         except AssertionError as error:
             raise ValueError('Conflito com a base anterior: uma solda repetida alterou os pontos ou o contexto. A base anterior foi preservada.') from error
-    incoming_ids = set(new.resumos[WELD])
+    incoming_ids = set(new.resumos[WELD]) - set(repeated)
+    if not incoming_ids:
+        shutil.copyfile(previous, destination)
+        return
     metadata = pq.ParquetFile(previous).schema_arrow.metadata
     with pq.ParquetWriter(destination, SCHEMA.with_metadata(metadata), compression='zstd') as writer:
         for batch in pq.ParquetFile(previous).iter_batches(batch_size=64000):
-            frame = batch.to_pandas()
-            remaining = frame.loc[~frame[WELD].isin(incoming_ids)]
-            if not remaining.empty:
-                from pyarrow import Table
-                writer.write_table(Table.from_pandas(remaining, schema=SCHEMA, preserve_index=False))
-        for batch in pq.ParquetFile(incoming).iter_batches(batch_size=64000):
-            from pyarrow import Table
             writer.write_table(Table.from_batches([batch], schema=SCHEMA))
-    expected = len(old.resumos) + len(new.resumos) - len(repeated)
+        for batch in pq.ParquetFile(incoming).iter_batches(batch_size=64000):
+            frame = batch.to_pandas()
+            additions = frame.loc[frame[WELD].isin(incoming_ids)]
+            if not additions.empty:
+                writer.write_table(Table.from_pandas(additions, schema=SCHEMA, preserve_index=False))
+    expected = len(old.resumos) + len(incoming_ids)
     if len(abrir_historico(destination).resumos) != expected:
         raise ValueError('A contagem da união das bases divergiu do esperado.')
 
 
-def run(source: Path | None, base: Path | None, output: Path, allow_valid=False, previous: Path | None = None, stops: Path | None = None, prepare_remote=False):
+def run(source: Path | None, base: Path | None, output: Path, allow_valid=False,
+        previous: Path | None = None, stops: Path | None = None, prepare_remote=False,
+        previous_stops=()):
+    if prepare_remote and stops is None:
+        raise ValueError('Informe --paradas para preparar a atualização do Supabase.')
     output.mkdir(parents=True, exist_ok=True)
     manifest = {'versao': VERSION, 'arquivos': [], 'estado': 'iniciado'}
     with TemporaryDirectory(prefix='mavis-weldno-') as temporary:
@@ -187,10 +194,8 @@ def run(source: Path | None, base: Path | None, output: Path, allow_valid=False,
         manifest['execucao_id'] = hashlib.sha256((VERSION + manifest['base_sha256']).encode()).hexdigest()
         manifest['artefatos'] = {p.name: sha256(p) for p in output.iterdir() if p.name in ('receitas.json', 'indicadores.csv', 'resumo.md')}
         if prepare_remote:
-            if stops is None:
-                raise ValueError('Informe --paradas para preparar a atualização do Supabase com calibração e manutenção consistentes.')
             from scripts.preparar_supabase import preparar
-            preparar(base, output / 'supabase', stops)
+            preparar(base, output / 'supabase', stops, paradas_anteriores=previous_stops)
             remote_manifest = output / 'supabase' / 'pipeline.json'
             remote_manifest.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding='utf-8')
         if source is not None or stops is not None:
@@ -212,13 +217,22 @@ if __name__ == '__main__':
     parser.add_argument('--saida', type=Path, default=Path('data/pipeline'))
     parser.add_argument('--base-atual', type=Path, help='Une os novos TXT à base existente e bloqueia alterações de soldas repetidas.')
     parser.add_argument('--paradas', type=Path, help='Planilha de manutenção para calibração temporal e preparação do Supabase.')
+    parser.add_argument('--paradas-anteriores', type=Path, action='append', default=[],
+                        help='Inclui listas anteriores no histórico, preservando a lista principal para validar o aviso.')
     parser.add_argument('--supabase', action='store_true', help='Prepara lotes SQL verificáveis; a sincronização é uma etapa separada.')
+    parser.add_argument('--sincronizar', action='store_true',
+                        help='Prepara e sincroniza os lotes usando MAVIS_DATABASE_URL.')
     parser.add_argument('--aceitar-validos', action='store_true', help='Processar arquivos válidos mesmo havendo rejeições documentadas.')
     args = parser.parse_args()
     try:
         if args.base and args.base_atual:
             raise ValueError('--base-atual é usado com --txt; para somente analisar use --base.')
-        result = run(args.txt, args.base, args.saida, args.aceitar_validos, args.base_atual, args.paradas, args.supabase)
+        result = run(args.txt, args.base, args.saida, args.aceitar_validos, args.base_atual,
+                     args.paradas, args.supabase or args.sincronizar, args.paradas_anteriores)
+        if args.sincronizar:
+            from scripts.sincronizar_supabase import synchronize
+            sync = synchronize(args.saida / 'supabase')
+            print(f"Supabase conferido: {sync['soldas']} soldas, {sync['curvas']} curvas e {sync['pontos']} pontos.")
     except (ValueError, OSError) as error:
         parser.exit(1, f'Pipeline interrompido: {error}\n')
     print(f"Pipeline concluído: {result['soldas']} soldas, {result['receitas']} receitas. Relatórios em {args.saida}.")

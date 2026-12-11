@@ -133,7 +133,8 @@ de manutenção sem cobertura não produz indicador verde de segurança. Nenhum 
 ## Pipeline dos TXT WeldNo
 
 O pipeline lê uma pasta ou ZIP, registra SHA-256 por arquivo, valida o cabeçalho,
-a sequência e quantidade de pontos e identifica duplicatas e conflitos. A
+a sequência e quantidade de pontos e identifica duplicatas e conflitos. Reconhece
+também o arquivo `PMS-DATA-BUFF.txt` pelo identificador no cabeçalho. A
 atualização incremental une a base anterior aos novos TXT, exige igualdade de
 aquisição/contexto para soldas repetidas e preserva a base anterior em caso de
 conflito. Não transforma arquivos inválidos em leituras zeradas.
@@ -160,19 +161,26 @@ reprodutível próprio. Estimativas centrais e curvas são as mesmas; extremos d
 intervalos podem variar pela reamostragem.
 
 Com `--supabase`, prepara `supabase/manifest.json` e lotes SQL com checksums.
-A calibração usa a planilha de manutenção e separa temporalmente calibração/teste.
+A calibração usa a lista principal de paradas e reserva um período posterior para
+teste. Use `--paradas-anteriores` para incluir outras listas no histórico exibido.
 O processo não promove uma frequência descritiva a causa confirmada ou previsão
 validada. Cpk/Ppk não são calculados sem limites de especificação de engenharia.
 
 Para sincronizar, configure `MAVIS_DATABASE_URL` no ambiente do operador com a
 conexão administrativa do projeto (nunca no frontend ou no Git). A sincronização
-valida hashes, usa exclusão mútua, executa todos os lotes em uma transação e confere
-contagens de soldas, curvas e pontos. Divergência desfaz a transação.
+valida hashes, usa exclusão mútua e confere os lotes em tabelas temporárias.
+Só insere soldas e curvas novas. Conteúdo diferente para o mesmo identificador
+cancela a transação. A publicação dos indicadores só acontece depois da conferência
+dos identificadores e das contagens de soldas, curvas e pontos. Use `--sincronizar`
+no pipeline para preparar e publicar em uma única execução.
 
 ```sh
 python -m scripts.sincronizar_supabase --lotes data/pipeline/supabase --verificar
 python -m scripts.sincronizar_supabase --lotes data/pipeline/supabase
 ```
+
+Execute a importação quando houver um novo lote. Uma pasta sincronizada pelo
+Google Drive pode ser indicada em `--txt`.
 
 Os dados brutos e relatórios operacionais ficam em `data/`, ignorado pelo Git.
 A demonstração sintética continua reproduzível pelos scripts

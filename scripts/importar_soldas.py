@@ -31,6 +31,7 @@ HEADER = {
     "Mat. width Entry": ("WIDTH ENTRY", float),
     "Mat. width Exit": ("WIDTH EXIT", float),
 }
+PMS_BUFFER = "pms-data-buff.txt"
 TXT_COLUMNS = (POINT, "VELOCIDADE", "CORRENTE", "PRESSAO_SOLDA", "TEMPERATURA", "PRESSAO_MARTELADOR")
 POINT_COLUMNS = [*IDENTITY, POINT, *SENSORS]
 
@@ -50,7 +51,7 @@ def ler_cabecalho(caminho: Path) -> dict:
         horario = datetime.strptime(campos["Create Time"].zfill(5), "%H:%M:%S" if
                                      campos["Create Time"].count(":") == 2 else "%H:%M").time()
         metadados[TIME] = datetime.combine(data, horario)
-        if caminho.stem.lower() != f"weldno_{metadados[WELD]}":
+        if caminho.name.lower() not in (f"weldno_{metadados[WELD]}.txt", PMS_BUFFER):
             raise ValueError("o identificador do cabeçalho não corresponde ao nome do arquivo")
         if min(metadados[PROGRAM], metadados[WELD], metadados["MeasP"]) <= 0:
             raise ValueError("receita, solda e MeasP precisam ser positivos")
@@ -76,12 +77,13 @@ def ler_pontos(caminho: Path, metadados: dict) -> pd.DataFrame:
 def indexar_txt(pasta: Path) -> dict[int, list[tuple[Path, dict]]]:
     por_receita = defaultdict(list)
     encontrados = {}
-    for caminho in sorted(p for p in pasta.rglob('*') if p.is_file() and p.suffix.lower() == '.txt' and p.stem.lower().startswith('weldno_')):
+    for caminho in sorted(p for p in pasta.rglob('*') if p.is_file() and p.suffix.lower() == '.txt'
+                          and (p.stem.lower().startswith('weldno_') or p.name.lower() == PMS_BUFFER)):
         cabecalho = ler_cabecalho(caminho)
         solda = cabecalho[WELD]
         if solda in encontrados:
             anterior = encontrados[solda]
-            if caminho.read_bytes().splitlines() != anterior.read_bytes().splitlines():
+            if caminho.read_bytes().strip().splitlines() != anterior.read_bytes().strip().splitlines():
                 raise ValueError(f"Conflito entre TXT com a mesma solda: {anterior} e {caminho}")
             continue
         encontrados[solda] = caminho

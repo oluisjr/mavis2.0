@@ -13,6 +13,20 @@ import pyarrow.parquet as pq
 
 from app import config, executivo, validacao
 from app.weld_store import COUNT, POINT, PROGRAM, RECORD, SENSORS, TIME, WELD, abrir_historico
+from scripts.sincronizar_supabase import BUNDLE_FORMAT
+
+
+STAGE_SQL = """set local standard_conforming_strings = on;
+create temporary table mavis_import_welds (
+    like public.mavis_welds including defaults including constraints,
+    primary key (weld_id)
+) on commit drop;
+create temporary table mavis_import_curves (
+    like public.mavis_curves including defaults including constraints,
+    primary key (weld_id),
+    foreign key (weld_id) references pg_temp.mavis_import_welds(weld_id)
+) on commit drop;
+"""
 
 
 def literal(value):
@@ -27,15 +41,60 @@ def serializar(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
+def fingerprint_ids(ids):
+    return hashlib.sha256(','.join(str(int(weld_id)) for weld_id in sorted(ids)).encode('ascii')).hexdigest()
+
+
+def publicacao_sql(total, pontos, com_curvas, lote, pontos_lote, soldas_hash, curvas_hash):
+    return f"""do $mavis$
+begin
+    if (select count(*) from pg_temp.mavis_import_welds) <> {lote}
+        or (select coalesce(sum(points), 0) from pg_temp.mavis_import_welds) <> {pontos_lote}
+        or (select count(*) from pg_temp.mavis_import_curves) <> {lote}
+    then
+        raise exception 'A área temporária não confere com o manifesto.';
+    end if;
+
+    insert into public.mavis_welds select * from pg_temp.mavis_import_welds
+        on conflict (weld_id) do nothing;
+    insert into public.mavis_curves select * from pg_temp.mavis_import_curves
+        on conflict (weld_id) do nothing;
+
+    if exists (
+        select 1 from pg_temp.mavis_import_welds staged join public.mavis_welds live using(weld_id)
+        where row(staged.*) is distinct from row(live.*)
+    ) or exists (
+        select 1 from pg_temp.mavis_import_curves staged join public.mavis_curves live using(weld_id)
+        where row(staged.*) is distinct from row(live.*)
+    ) then
+        raise exception 'Há soldas ou curvas diferentes com o mesmo identificador.';
+    end if;
+
+    if (select count(*) from public.mavis_welds) <> {total}
+        or (select coalesce(sum(points), 0) from public.mavis_welds) <> {pontos}
+        or (select count(*) from public.mavis_curves) <> {com_curvas}
+        or (select encode(sha256(convert_to(coalesce(string_agg(weld_id::text, ',' order by weld_id), ''), 'UTF8')), 'hex')
+              from public.mavis_welds) <> '{soldas_hash}'
+        or (select encode(sha256(convert_to(coalesce(string_agg(weld_id::text, ',' order by weld_id), ''), 'UTF8')), 'hex')
+              from public.mavis_curves) <> '{curvas_hash}'
+    then
+        raise exception 'Os identificadores ou as contagens diferem da base consolidada.';
+    end if;
+end;
+$mavis$;
+"""
+
+
 def preparar(base: Path, destino: Path, paradas: Path, *, novas_apos=None, paradas_anteriores=()):
     destino.mkdir(parents=True, exist_ok=True)
     (destino / 'maintenance.sql').unlink(missing_ok=True)
     historico = abrir_historico(base)
     pontuacoes = validacao.pontuar(historico.resumos.reset_index(drop=True)).set_index(WELD)
-    prefixo = 'insert into public.mavis_welds (weld_id,recipe_id,recorded_at,material_in,material_out,measp,points,source,thickness_in,thickness_out,width_in,width_out,means,features,score_curves,score_mean) values '
-    sufixo = ' on conflict(weld_id) do update set recipe_id=excluded.recipe_id,recorded_at=excluded.recorded_at,material_in=excluded.material_in,material_out=excluded.material_out,measp=excluded.measp,points=excluded.points,source=excluded.source,thickness_in=excluded.thickness_in,thickness_out=excluded.thickness_out,width_in=excluded.width_in,width_out=excluded.width_out,means=excluded.means,features=excluded.features,score_curves=excluded.score_curves,score_mean=excluded.score_mean;'
+    prefixo = 'insert into pg_temp.mavis_import_welds (weld_id,recipe_id,recorded_at,material_in,material_out,measp,points,source,thickness_in,thickness_out,width_in,width_out,means,features,score_curves,score_mean) values '
     lote, curvas, n, bytes_lote = [], [], 0, 0
     total_pontos = int(historico.resumos[COUNT].sum())
+    com_curva = historico.resumos[COUNT].gt(0)
+    staged_curves = staged_points = 0
     novos_limites = [(TIME, '>', pd.Timestamp(novas_apos).to_pydatetime())] if novas_apos else []
 
     def escrever_lote():
@@ -43,9 +102,8 @@ def preparar(base: Path, destino: Path, paradas: Path, *, novas_apos=None, parad
         if not lote:
             return
         n += 1
-        sql = ('with imported as (' + prefixo + ','.join(lote) + sufixo.rstrip(';') + ' returning weld_id)'
-               ' insert into public.mavis_curves(weld_id,encoding,payload) values ' + ','.join(curvas) +
-               ' on conflict(weld_id) do update set encoding=excluded.encoding,payload=excluded.payload;')
+        sql = (prefixo + ','.join(lote) + ';\n'
+               'insert into pg_temp.mavis_import_curves(weld_id,encoding,payload) values ' + ','.join(curvas) + ';\n')
         (destino / f'batch-{n:04d}.sql').write_text(sql, encoding='utf-8')
         lote, curvas, bytes_lote = [], [], 0
 
@@ -72,6 +130,8 @@ def preparar(base: Path, destino: Path, paradas: Path, *, novas_apos=None, parad
             lote.append(item)
             curvas.append(item_curva)
             bytes_lote += len(item) + len(item_curva)
+            staged_curves += 1
+            staged_points += len(grupo)
         print('Receita',int(receita),'preparada',flush=True)
     escrever_lote()
     receitas = []
@@ -95,8 +155,8 @@ def preparar(base: Path, destino: Path, paradas: Path, *, novas_apos=None, parad
                  'dataset':{'sha256':hashlib.sha256(base.read_bytes()).hexdigest(),'welds':len(historico.resumos),
                             'points':total_pontos,'encoding':'mavis-f64-zlib-v1'}}
     sql = 'insert into public.mavis_meta(key,value) values '+','.join('('+literal(k)+','+literal(serializar(v))+')' for k,v in metadados.items())+' on conflict(key) do update set value=excluded.value;'
-    (destino/'metadata.sql').write_text(sql)
-    original = pd.read_excel(paradas)
+    (destino/'metadata.sql').write_text(sql, encoding='utf-8')
+    original = pd.concat([pd.read_excel(path) for path in (*paradas_anteriores, paradas)], ignore_index=True)
     records=[]
     for _,row in original.iterrows():
         values={str(k):(None if pd.isna(v) else v.isoformat() if hasattr(v,'isoformat') else str(v)) for k,v in row.items()}
@@ -106,10 +166,21 @@ def preparar(base: Path, destino: Path, paradas: Path, *, novas_apos=None, parad
             continue
         records.append('('+','.join(literal(v) for v in [identifier,values['Dt. Início (PE)'],str(values.get('Componente (PE)') or '')[:3],text])+')')
     if records:
-        (destino/'maintenance.sql').write_text('insert into public.mavis_maintenance(record_id,recorded_at,component,payload) values '+','.join(records)+' on conflict(record_id) do update set payload=excluded.payload;')
-    manifest={'batches':n,'welds':len(historico.resumos),'points':total_pontos,'files':[f'batch-{i:04d}.sql' for i in range(1,n+1)]}
-    manifest['sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in destino.glob('*.sql') if p.name in {*manifest['files'], 'metadata.sql', 'maintenance.sql'}}
-    (destino/'manifest.json').write_text(serializar(manifest))
+        (destino/'maintenance.sql').write_text(
+            'insert into public.mavis_maintenance(record_id,recorded_at,component,payload) values '+
+            ','.join(records)+' on conflict(record_id) do nothing;', encoding='utf-8')
+    (destino / 'stage.sql').write_text(STAGE_SQL, encoding='utf-8')
+    (destino / 'publish.sql').write_text(publicacao_sql(
+        len(historico.resumos), total_pontos, int(com_curva.sum()), staged_curves, staged_points,
+        fingerprint_ids(historico.resumos.index), fingerprint_ids(historico.resumos.index[com_curva]),
+    ), encoding='utf-8')
+    manifest={'format':BUNDLE_FORMAT,'batches':n,'welds':len(historico.resumos),'curves':int(com_curva.sum()),
+              'points':total_pontos,'staged_curves':staged_curves,'staged_points':staged_points,
+              'files':[f'batch-{i:04d}.sql' for i in range(1,n+1)]}
+    checksummed = {*manifest['files'], 'stage.sql', 'publish.sql', 'metadata.sql', 'maintenance.sql'}
+    manifest['sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                          for p in destino.glob('*.sql') if p.name in checksummed}
+    (destino/'manifest.json').write_text(serializar(manifest), encoding='utf-8')
     print('Preparação finalizada',manifest['batches'],'lotes',manifest['welds'],'soldas',manifest['points'],'pontos',flush=True)
 
 

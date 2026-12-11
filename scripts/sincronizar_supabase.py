@@ -6,19 +6,30 @@ import os
 from pathlib import Path
 
 
+BUNDLE_FORMAT = 'mavis-supabase-staging-v2'
+
+
+def checked_bytes(folder: Path, name: str, manifest: dict):
+    path = folder / name
+    if path.name != name or path.suffix != '.sql' or not path.resolve().is_relative_to(folder.resolve()):
+        raise ValueError('Nome de lote inválido no manifesto.')
+    content = path.read_bytes()
+    if len(content) > 2_000_000:
+        raise ValueError(f'O lote {name} excede 2 MB.')
+    if hashlib.sha256(content).hexdigest() != manifest['sha256'].get(name):
+        raise ValueError(f'O checksum do lote {name} diverge do manifesto. Refaça a preparação.')
+    return content
+
+
 def validate(folder: Path):
     manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
-    names = [*manifest['files'], 'metadata.sql']
-    if (folder / 'maintenance.sql').exists():
+    if manifest.get('format') != BUNDLE_FORMAT:
+        raise ValueError('Gere os lotes com a versão atual do pipeline.')
+    names = ['stage.sql', *manifest['files'], 'publish.sql', 'metadata.sql']
+    if 'maintenance.sql' in manifest['sha256']:
         names.append('maintenance.sql')
     for name in names:
-        path = folder / name
-        if path.name != name or path.suffix != '.sql':
-            raise ValueError('Nome de lote inválido no manifesto.')
-        if hashlib.sha256(path.read_bytes()).hexdigest() != manifest['sha256'].get(name):
-            raise ValueError(f'O checksum do lote {name} diverge do manifesto. Refaça a preparação.')
-        if len(path.read_bytes()) > 2_000_000:
-            raise ValueError(f'O lote {name} excede 2 MB.')
+        checked_bytes(folder, name, manifest)
     return manifest, names
 
 
@@ -34,12 +45,12 @@ def synchronize(folder: Path):
             if not cursor.fetchone()[0]:
                 raise ValueError('Outra importação do MAVIS está em andamento.')
             for name in names:
-                cursor.execute((folder / name).read_text(encoding='utf-8'), prepare=False)
+                cursor.execute(checked_bytes(folder, name, manifest).decode('utf-8'), prepare=False)
             cursor.execute('select count(*),coalesce(sum(points),0) from public.mavis_welds')
             welds, points = cursor.fetchone()
             cursor.execute('select count(*) from public.mavis_curves')
             curves = cursor.fetchone()[0]
-            if (welds, points, curves) != (manifest['welds'], manifest['points'], manifest['welds']):
+            if (welds, points, curves) != (manifest['welds'], manifest['points'], manifest['curves']):
                 raise ValueError('As contagens divergem da base consolidada. A transação será desfeita. Faça a união com a base completa antes de sincronizar.')
             pipeline = folder / 'pipeline.json'
             if pipeline.exists():
